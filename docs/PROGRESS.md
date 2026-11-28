@@ -157,6 +157,16 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Nov 28: how long one day's reconcile takes on production (read-only, 11:48 am)
+
+- **Why:** Jan 2 item (d) in `docs/plans/stage-12-plan.md` (one day per database call). Dad asked how close a call is to the 8-second limit today.
+- **How:** `explain analyze` of `reconcile_account` for yesterday (Nov 27), for every account, with the same "done through" dates `reconcile()` uses. The function is STABLE, so nothing was written. `reconcile()` itself was not called.
+- **Result:**
+  - 288 ms on the first run (cold) and 161 ms on the second (warm);
+  - 1 account (the test kid): 32 ledger lines and 48 interest accruals since Oct 10.
+- **The limit:** `authenticator` and `authenticated` have `statement_timeout=8s`; `anon` has 3 s; `service_role` sets none of its own.
+- **How close:** one day is about 4% of the 8 s (cold). Today's 5-day step is roughly 5 × 0.3 s, about 1.5 s. With three accounts (two girls and the test kid) it is about 4.5 s. The time also grows with each account's history, which is why Jan 2 (d) moves to one day per call. These are estimates scaled from one account; Jan 2's end-to-end test measures a large data set directly.
+
 ### Nov 27: Stage 12 re-planned around Dad's travel (proposed, not approved)
 
 - **Dad's frame:** no rush, launch a finished product. Away Dec 9–23 (no PC); **production freeze Dec 7–23**, with the test account as a soak test; **launch Sat Jan 9**, after the Jan 4 dividend is proven live.
