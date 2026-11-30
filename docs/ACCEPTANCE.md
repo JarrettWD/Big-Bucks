@@ -26,7 +26,7 @@ Tick each box as it’s proven. Some features only run on the calendar (monthly 
 - [ ] A declined request shows her Dad’s reason
 - [ ] An unanswered request expires after 7 days and releases the held money
 - [ ] A deposit over the cap is blocked with a clear message
-- [ ] A withdrawal waits 24 hours before Dad can approve it
+- [x] A withdrawal waits 24 hours before Dad can approve it (2026-11-29, from production read-only: request #42, a $10.00 withdrawal asked Nov 27 at 8:24 am, held $10.00 while it waited, approved Nov 28 at 8:25 am (24 hours and 1 minute later), one ledger line `request:42` −$10.00 from savings at that moment ($95.18 → $85.18), her notice "Your $10.00 withdrawal is approved", parent log #98. A refused early Approve writes nothing, so production can't show it. The refusal and its words ("Withdrawals wait 24 hours before they can be approved. This one can be approved from …") are proven in `parent_approvals_test.sql`. Withdrawal #40 ($5.00) still waits for its Dec 4 expiry.)
 - [ ] Cashing out of a GIC or fund requires moving it to savings first
 
 **Phase 1, live: savings and GICs**
