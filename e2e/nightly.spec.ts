@@ -863,3 +863,135 @@ test('a passed deadline shows straight away; the run then acts on it', async ({ 
     }
   });
 });
+
+// Block 1, item 6: Dad records that New York was closed on a day Sky's Dow Jones buy was waiting
+// for. The preview lists her buy and her notice; Yes records it; the evening run waits; the buy
+// settles at the next close, once.
+test('Record a market closure: the preview lists her waiting buy; Yes moves it and tells her', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const sky = kid('Sky');
+  await withDb(async (db) => {
+    const [me] = await db.q<{ user_id: string; account_id: string }>(
+      `select user_id::text, account_id::text from public.profiles where username = $1`,
+      [sky.username],
+    );
+    const SKY = { role: 'authenticated' as const, sub: me.user_id, aal: 'aal1' as const };
+    const evenings = async (from: string, to: string) => {
+      const days = await db.q<{ d: string }>(
+        `select g::date::text as d from generate_series($1::date, $2::date, interval '1 day') g`,
+        [from, to],
+      );
+      for (const { d } of days) {
+        await db.setClock(`${d} 21:30`);
+        expect((await nightly()).done, d).toBe(true);
+      }
+    };
+    // The first New York trading day after the last evening run, with no close stored yet.
+    const [{ b, day }] = await db.q<{ b: string; day: string }>(
+      `with s as (select (coalesce(max(run_for_date), public.app_today()) + 1) as b from public.job_runs
+                   where job = 'expire' and status = 'ok')
+       select s.b::text as b,
+              (select min(g)::date::text from generate_series(s.b + 1, s.b + 20, interval '1 day') g
+                where public.is_trading_day('nyse', g::date) and extract(day from g) between 3 and 27
+                  and not exists (select 1 from public.fund_prices fp join public.funds f on f.id = fp.fund_id
+                                   where f.market = 'nyse' and fp.price_date = g::date)) as day
+         from s`,
+    );
+    try {
+      await evenings(b, await plus(db, day, -1));
+      await db.setClock(`${day} 10:00`);
+      const buy = await db.call(SKY, `select public.request_trade('dow', 'buy', 1000)`);
+      expect(buy.ok, JSON.stringify(buy)).toBe(true);
+      const requestId = buy.ok ? Number(buy.value) : 0;
+      await db.setClock(`${day} 10:30`);
+
+      await parentSignIn(page);
+      await page.getByRole('link', { name: /Record a market closure$/ }).click();
+      await expect(page.getByRole('heading', { name: 'Record a market closure' })).toBeVisible();
+      await page.getByLabel('Market').selectOption('nyse');
+      await page.getByLabel('Day', { exact: true }).fill(day);
+      await expect(page.getByLabel('Closed all day')).toBeChecked();
+      const why = page.getByLabel('Why');
+      await why.click();
+      for (const key of 'Test: a day of mourning') {
+        await why.press(key === ' ' ? 'Space' : key);
+        await expect(why).toBeFocused();
+      }
+
+      // Her notice, as the database words it, and the next close it names.
+      const [{ dayWords, nextWords, next }] = await db.q<{
+        dayWords: string;
+        nextWords: string;
+        next: string;
+      }>(
+        `select public.fmt_date($1::date) as "dayWords",
+                (select public.fmt_date(min(g)::date) from generate_series($1::date + 1, $1::date + 10, interval '1 day') g
+                  where public.is_trading_day('nyse', g::date)) as "nextWords",
+                (select min(g)::date::text from generate_series($1::date + 1, $1::date + 10, interval '1 day') g
+                  where public.is_trading_day('nyse', g::date)) as next`,
+        [day],
+      );
+      const body = `The New York Stock Exchange was closed on ${dayWords}, so your Dow Jones buy will happen at the next close, on ${nextWords}.`;
+      const sees = page.locator('.set__sees');
+      const item = sees.locator('li', { hasText: 'Dow Jones buy of $10.00' });
+      await expect(item).toHaveCount(1);
+      await expect(item).toContainText(body);
+      await expect(sees).toContainText(
+        `This will be recorded: Recorded that the New York Stock Exchange was closed on ${dayWords}: Test: a day of mourning.`,
+      );
+      // Nothing is recorded by the preview.
+      const [{ n }] = await db.q<{ n: string }>(
+        `select count(*)::text as n from public.market_holidays where market = 'nyse' and holiday_date = $1::date`,
+        [day],
+      );
+      expect(n).toBe('0');
+
+      const card = page.locator('.set__card', {
+        has: page.getByRole('heading', { name: 'What will happen' }),
+      });
+      for (const size of SIZES.filter((s) =>
+        ['small-phone', 'tablet-portrait', 'desktop'].includes(s.name),
+      )) {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await card.scrollIntoViewIfNeeded();
+        expect(await layoutProblems(page), `layout problems at ${size.name}`).toEqual([]);
+        await page.screenshot({
+          path: `test-results/layout/record-closure-${size.name}.png`,
+          fullPage: true,
+        });
+      }
+
+      await page.getByRole('button', { name: 'Yes, record it' }).click();
+      await expect(
+        page.getByText(/^Done\. Recorded that the New York Stock Exchange was closed on /),
+      ).toBeVisible();
+
+      const told = await db.q<{ body: string }>(
+        `select body from public.notifications where related_request_id = $1 and dedupe_key like 'closure:%'`,
+        [requestId],
+      );
+      expect(told.map((t) => t.body)).toEqual([body]);
+      expect(
+        (
+          await db.q<{ open: boolean }>(`select public.is_trading_day('nyse', $1::date) as open`, [
+            day,
+          ])
+        )[0].open,
+      ).toBe(false);
+
+      // That evening's run doesn't wait for a close that never comes; the next close settles it, once.
+      await evenings(day, next);
+      const lines = await db.q<{ at: string; close_at: string }>(
+        `select t.effective_at::text as at, public.close_time('nyse', $2::date)::text as close_at
+           from public.transactions t where t.request_id = $1 and t.vehicle = 'stock'`,
+        [requestId, next],
+      );
+      expect(lines).toHaveLength(1);
+      expect(lines[0].at).toBe(lines[0].close_at);
+    } finally {
+      await db.setClock('');
+    }
+  });
+});

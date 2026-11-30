@@ -135,6 +135,7 @@ export const TEXT = {
   acknowledge: 'Acknowledge',
   fixClose: 'Fix a close',
   fixCloseAny: 'A stored close looks wrong? Fix a close',
+  recordClosure: 'A market was closed or closed early? Record a market closure',
   ackHeading: 'Mark this alert as dealt with?',
   ackLine:
     "It moves off the dashboard and the daily health check stops reporting it. It's recorded with your name and the time.",

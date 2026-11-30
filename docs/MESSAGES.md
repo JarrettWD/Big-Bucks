@@ -1097,6 +1097,17 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
 - **Dad's log:** Fixed the {fund} close for {date}: {old} → {new}. 1 trade corrected; 1 dividend corrected; 1 left as it was: no change (in her favour).
 - **Refusals:** That's the close already stored, and it's already final. · Say where the right close comes from, so the fix explains itself. · The {fund} close for {date} is confirmed at 9:00 pm Alberta time, so wait until then to fix it.
 
+
+### Record a market closure (Dad's screen; from the Dashboard, Stage 12 block 1 item 6)
+
+- **Link** (under the alerts, below "A stored close looks wrong? Fix a close"): A market was closed or closed early? Record a market closure
+- **Title:** Record a market closure
+- **Intro:** Use this only when a market didn't open, or closed early, on a day Big Bucks expected it to trade (a day of mourning, an outage). Trades waiting for that day's close move to the next close, and each girl with one is told. Holidays the exchange lists in advance are already in Big Bucks.
+- **Which day:** Market (New York · Toronto) "New York trades the Dow Jones and Nasdaq-100 funds; Toronto trades the TSX fund." · Day · What happened: Closed all day / Closed early · It closed at (Toronto time) "Toronto time, between 9:30 am and 4:00 pm. For example 1:00 pm." · Why "For example "National day of mourning" or "Systems outage". It goes in your log."
+- **What will happen** (the real action, run by the database and rolled back): before everything is chosen, "Choose the market, the day and what happened, and say why, to see what will happen." Then "These trades move to the next close:", one line per trade ({name}: {fund} buy of {amount} · {fund} sale of everything), each with "{name} will see:" and her notice word for word (§1, Fund trades). With none: "No trade is waiting for that day's close, so no girl gets a notice." (an early close: "No trade was asked for after the early close, so no girl gets a notice."). An early close also lists "These still happen at the {time} close, as usual:". Then "This will be recorded: {log line}".
+- **Button:** Yes, record it (Recording…) · **Done:** Done. {log line} It's in your log.
+- **Dad's log:** Recorded that the {New York / Toronto} Stock Exchange was closed on {date}: {why}. · Recorded that the … closed early on {date} at {time} Toronto time: {why}.
+- **Refusals** (the database's, as written): The {exchange} already doesn't trade on {date}. · There's already a close for {exchange} on {date}, so the market was open that day. · Dividends were already paid on {date}, so it can't be marked closed. · The {exchange} already has an early close on {date}. · A trade already settled at that day's usual close, so its close time can't change. · An early close is between 9:30 am and 4:00 pm, Toronto time. · That's more than a year away. · Say why the market was closed (for example "National day of mourning"). · Say why the market closed early (for example "Systems outage"). · Choose the market: New York or Toronto. · Choose the day. · Choose the time it closed (Toronto time).
 ### Alerts (Dashboard)
 
 - **A close still missing** (now from 10:00 pm, after the 9:00 and 9:30 pm tries): There's still no {fund} close for {date}. Its trades and dividends wait until it arrives; savings and GICs carry on. See RUNBOOK, "A close is missing".

@@ -165,6 +165,11 @@ export default function Dashboard() {
               {TEXT.fixCloseAny}
             </Link>
           </p>
+          <p className="dash__muted">
+            <Link className="dash__btn dash__btn--quiet" to="/parent/record-closure">
+              {TEXT.recordClosure}
+            </Link>
+          </p>
         </section>
 
         <section className="dash__card" aria-labelledby="dash-kids">
