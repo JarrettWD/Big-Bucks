@@ -131,7 +131,7 @@ test('her Graphs show what she sees', async ({ page }) => {
     await expect(shown.locator('li', { hasText: m.name })).toContainText(`${m.mix_pct}%`);
   await page.getByRole('tab', { name: /Funds/ }).click();
   await page.getByRole('button', { name: 'Nasdaq-100' }).click();
-  await expect(page.locator('.notes-list')).toBeVisible();
+  await expect(page.locator('.bigdays-list')).toBeVisible();
 });
 
 test("the database refuses every one of her actions from Dad's session, and she can't use parent_view", async ({

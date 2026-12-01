@@ -1046,12 +1046,28 @@ function FundFiguresBlock({ figures }: { figures: T.FundFigures }) {
   );
 }
 
+/** "▼ down 6.3%" as plain text, for the pop-up and the table. */
+function bigDayText(move: string): string {
+  const w = T.bigMoveWords(move);
+  return `${w.arrow} ${w.text}`;
+}
+
+/** "▼ down 6.3%", the arrow in the calm down (or up) colour. */
+function BigDay({ move }: { move: string }) {
+  const w = T.bigMoveWords(move);
+  return (
+    <span className={w.up ? 'bigday--up' : 'bigday--down'}>
+      <span aria-hidden="true">{w.arrow}</span> {w.text}
+    </span>
+  );
+}
+
 function tradeMark(colourUp: string, colourDown: string, note: string) {
   return (props: { cx?: number; cy?: number; payload?: FundRow; index?: number }) => {
     const { cx, cy, payload: r } = props;
     if (cx === undefined || cy === undefined || !r) return <g key={props.index} />;
     const marks: ReactNode[] = [];
-    if (r.note)
+    if (r.move)
       marks.push(
         <path
           key="n"
@@ -1148,7 +1164,7 @@ function FundGraph({ base }: { base: Base }) {
                             ...[r.buy, r.sell]
                               .filter((t) => t)
                               .map((t) => ({ name: T.tradeWords(t!), value: '' })),
-                            ...(r.note ? [{ name: r.note, value: '' }] : []),
+                            ...(r.move ? [{ name: bigDayText(r.move), value: '' }] : []),
                           ]}
                         />
                       );
@@ -1223,15 +1239,19 @@ function FundGraph({ base }: { base: Base }) {
                   ))}
                 </ul>
               )}
-              {c.notes.length > 0 && (
+              {c.big_days.length > 0 && (
                 <>
                   <h3 className="graph__sub">{T.NOTES_HEADING}</h3>
-                  <ul className="graph__list notes-list">
-                    {c.notes.map((n, i) => (
-                      <li key={i}>
-                        <strong>{formatDate(n.d, base.year)}</strong> · {n.body}
-                      </li>
-                    ))}
+                  <p className="graph__lesson">{T.BIG_DAYS_NOTE}</p>
+                  <ul className="graph__list bigdays-list">
+                    {rows
+                      .filter((r) => r.move)
+                      .map((r) => (
+                        <li key={r.day}>
+                          <strong>{formatDate(r.day, base.year)}</strong> ·{' '}
+                          <BigDay move={r.move!} />
+                        </li>
+                      ))}
                   </ul>
                 </>
               )}
@@ -1245,7 +1265,12 @@ function FundGraph({ base }: { base: Base }) {
                         cells={[
                           { label: T.COL_DAY, value: formatDate(r.day, base.year) },
                           { label: T.COL_PRICE, value: formatPrice(r.closeText) },
-                          { label: T.COL_CHANGE, value: signedPct(r.pctText) },
+                          {
+                            label: T.COL_CHANGE,
+                            value: r.move
+                              ? `${signedPct(r.pctText)} · ${bigDayText(r.move)}`
+                              : signedPct(r.pctText),
+                          },
                           {
                             label: T.COL_YOU,
                             value:

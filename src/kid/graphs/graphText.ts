@@ -171,6 +171,15 @@ export const READY_NOW = 'Now';
 export const BUY = 'You bought';
 export const SELL = 'You sold';
 export const NOTES_HEADING = 'Big market days';
+/** One general note above the big days (block 2, S1; MESSAGES §10). */
+export const BIG_DAYS_NOTE =
+  'Markets have big days in both directions — sometimes a few in a row. One big day doesn’t tell you what comes next, and over many years markets have usually recovered from drops.';
+/** "▼ down 6.3%" / "▲ up 3.5%", from bigMove's text. */
+export function bigMoveWords(move: string): { arrow: '▲' | '▼'; up: boolean; text: string } {
+  const up = !move.startsWith('-');
+  const size = up ? move : move.slice(1);
+  return { arrow: up ? '▲' : '▼', up, text: `${up ? 'up' : 'down'} ${size}%` };
+}
 export const COL_PRICE = 'Unit price';
 export const COL_CHANGE = 'Change';
 export const COL_YOU = 'You';

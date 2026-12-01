@@ -85,17 +85,12 @@ describe('rate wording', () => {
     expect(TEXT.yesRate(null)).toBe('Yes, save');
     expect(TEXT.specialUntil('Oct 11', '5.0%')).toBe('Special until Oct 11, then 5.0%');
   });
-  it('words a setting change and the notices', () => {
+  it('words a setting change', () => {
     expect(TEXT.fromTo({ before: '$1,000.00', after: '$800.00', from: 'Oct 5' })).toBe(
       '$1,000.00 → $800.00, from Oct 5.',
     );
     expect(TEXT.fromTo({ before: null, after: 'Everyone', from: 'Oct 5' })).toBe(
       'Not set → Everyone, from Oct 5.',
-    );
-    expect(TEXT.writtenTitle(30, 42)).toBe('Notes already written (latest 30 of 42)');
-    expect(TEXT.writtenTitle(3, 3)).toBe('Notes already written');
-    expect(TEXT.editNote({ date: 'Oct 2', fund: 'Nasdaq-100' })).toBe(
-      'Edit the Nasdaq-100 note for Oct 2',
     );
   });
 });

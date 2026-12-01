@@ -443,3 +443,13 @@
   color: var(--bb-ink);
   line-height: 1.45;
 }
+
+/* Big market days (block 2, S1): the arrow and words in the calm up / down colours. */
+.bigday--up {
+  color: var(--bb-up);
+  font-weight: 700;
+}
+.bigday--down {
+  color: var(--bb-down);
+  font-weight: 700;
+}

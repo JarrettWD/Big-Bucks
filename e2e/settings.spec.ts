@@ -303,31 +303,8 @@ test('a feature switch, a note and a ? explanation', async ({ page }) => {
     `Checked every kid's badges after changing a feature switch: gave ${given.badges} to Sky.`,
   );
 
-  // Reword the note already written (the demo's big Nasdaq-100 day).
-  const notes = page.getByRole('region', { name: 'Market-move notes' });
-  const [note] = await rows<{ id: string; body: string }>(
-    `select id::text, body from public.notes order by note_date desc, id desc limit 1`,
-  );
-  const item = notes.locator('.set__list .set__row').first();
-  await expect(item.locator('.set__words')).toHaveText(note.body);
-  const before = await footprint();
-  await item.getByRole('button', { name: /^Edit the/ }).click();
-  await item.getByRole('textbox').fill('Tech companies had a great day.');
-  await expect(item).toContainText('No notice: the girls simply see the new wording.');
-  await item.getByRole('button', { name: 'Back' }).click();
-  expect(await footprint()).toBe(before);
-  await item.getByRole('button', { name: /^Edit the/ }).click();
-  await item.getByRole('textbox').fill('Tech companies had a great day.');
-  await expect(item.locator('.set__record')).toContainText('Reworded the Nasdaq-100 note for');
-  await item.getByRole('button', { name: 'Yes, save this wording' }).click();
-  await expect(page.getByRole('status')).toContainText('Reworded the Nasdaq-100 note for');
-  const [edited] = await rows<Record<string, string>>(
-    `select (select body from public.notes where id = $1) as body,
-            (select details ->> 'before' from public.parent_actions where action = 'edit_note'
-              order by id desc limit 1) as was`,
-    [note.id],
-  );
-  expect(edited).toEqual({ body: 'Tech companies had a great day.', was: note.body });
+  // The market-move notes card is gone (block 2, S1): big market days are worked out live.
+  await expect(page.getByRole('region', { name: 'Market-move notes' })).toHaveCount(0);
 
   // Reword a ? explanation.
   const glossary = page.getByRole('region', { name: 'The ? explanations' });

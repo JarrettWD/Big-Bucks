@@ -123,7 +123,7 @@ for (const size of SIZES) {
       await check(page, `trade-break-${size.name}-${text.name}`, text.scale);
 
       // Graphs: all six, the growth graph in dollars with its table open, and a fund
-      // with its market-move note.
+      // with its big market days.
       for (const g of ['worth', 'growth', 'money', 'mix', 'gics', 'funds']) {
         await page.goto(`./kid/graphs?g=${g}`);
         await expect(page.locator('.graph__figure, .ladder, .mix').first()).toBeVisible();
@@ -136,7 +136,7 @@ for (const size of SIZES) {
       await check(page, `graphs-growth-table-${size.name}-${text.name}`, text.scale);
       await page.goto('./kid/graphs?g=funds');
       await page.getByRole('button', { name: 'Nasdaq-100' }).click();
-      await expect(page.locator('.notes-list')).toBeVisible();
+      await expect(page.locator('.bigdays-list')).toBeVisible();
       await check(page, `graphs-fund-note-${size.name}-${text.name}`, text.scale);
     }
   });

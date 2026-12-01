@@ -180,7 +180,7 @@ test('money in vs money earned, my mix and the GIC ladder match the database', a
     );
 });
 
-test('stock fund detail: her buys and sells, the market-move note, and $ / %', async ({ page }) => {
+test('stock fund detail: her buys and sells, the big market days, and $ / %', async ({ page }) => {
   const from = (
     await one<{ d: string }>(`select public.graph_ranges(${ROBIN}) -> 'fund' ->> '3M' as d`)
   ).d;
@@ -188,12 +188,12 @@ test('stock fund detail: her buys and sells, the market-move note, and $ / %', a
     await one<{
       c: {
         trades: { d: string }[];
-        notes: { d: string; body: string }[];
+        big_days: { d: string; pct: number }[];
         closes: { pct: number }[];
       };
     }>(`select public.fund_chart(${ROBIN}, 'nasdaq100', '${from}') as c`)
   ).c;
-  expect(chart.notes.length, 'the demo has a Nasdaq-100 market-move note').toBeGreaterThan(0);
+  expect(chart.big_days.length, 'the demo has a Nasdaq-100 big market day').toBeGreaterThan(0);
   const y = await year();
 
   await signIn(page);
@@ -203,9 +203,12 @@ test('stock fund detail: her buys and sells, the market-move note, and $ / %', a
     'aria-pressed',
     'true',
   );
-  await expect(page.locator('.notes-list li')).toHaveCount(chart.notes.length);
-  await expect(page.locator('.notes-list li').first()).toHaveText(
-    `${formatDate(chart.notes[0].d, y)} · ${chart.notes[0].body}`,
+  // Big market days (block 2, S1): one general note, then one line per day with its move.
+  await expect(page.getByText(/^Markets have big days in both directions/)).toBeVisible();
+  await expect(page.locator('.bigdays-list li')).toHaveCount(chart.big_days.length);
+  const b = chart.big_days[0];
+  await expect(page.locator('.bigdays-list li').first()).toHaveText(
+    `${formatDate(b.d, y)} · ${b.pct < 0 ? '▼ down' : '▲ up'} ${Math.abs(b.pct).toFixed(1)}%`,
   );
   // Her trades are listed (and marked on the line).
   for (const t of chart.trades)

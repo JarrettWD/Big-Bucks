@@ -256,21 +256,7 @@ export const TEXT = {
   switchLabel: 'Who has it',
   yesSwitch: (label: string) => `Yes, switch to ${label.toLowerCase()}`,
 
-  notesTitle: 'Market-move notes',
-  notesExplain:
-    'When a fund moves more than 2% in a day, the girls see a note on its graph. The standard wording is used for new notes; notes already written keep theirs unless you edit them.',
-  noteUp: 'Standard note for a big up day',
-  noteDown: 'Standard note for a big down day',
-  noteHeading: (up: boolean) => `Change the standard ${up ? 'up-day' : 'down-day'} note?`,
-  changeNote: (up: boolean) => `Change the standard ${up ? 'up-day' : 'down-day'} note`,
-  noteWordsLabel: 'New wording (at most 300 letters)',
   yesWords: 'Yes, save this wording',
-  writtenTitle: (shown: number, total: number) =>
-    shown < total ? `Notes already written (latest ${shown} of ${total})` : 'Notes already written',
-  noNotes: 'No notes yet. One appears the first time a fund moves more than 2% in a day.',
-  noteFor: (n: { date: string; fund: string | null }) => `${n.fund ?? 'All funds'}, ${n.date}`,
-  editNote: (n: { date: string; fund: string | null }) =>
-    `Edit the ${n.fund ?? ''} note for ${n.date}`.replace('  ', ' '),
   editHeading: 'Edit the wording',
 
   glossaryTitle: 'The ? explanations',

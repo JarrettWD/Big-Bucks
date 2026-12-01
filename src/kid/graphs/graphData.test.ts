@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { daysBetween } from '../../lib/format';
 import {
   axisDollars,
+  bigMove,
   formatPrice,
   fundFrom,
   fundRanges,
@@ -17,6 +18,8 @@ import {
   type Ranges,
 } from './graphData';
 import {
+  BIG_DAYS_NOTE,
+  bigMoveWords,
   earnedNote,
   earnedSentence,
   flowWords,
@@ -167,17 +170,38 @@ describe('fund rows', () => {
     ],
     change_pct: 10,
     trades: [{ d: '2026-10-05', side: 'buy', price: 400, units: 0.625, amount_cents: 25000 }],
-    notes: [{ d: '2026-10-06', body: 'Big jump today.' }],
+    big_days: [{ d: '2026-10-06', pct: 10 }],
     range_growth_pct: 10,
     range_earned_cents: 2500,
     holding: null,
   };
-  it('puts her trades and the notes on their days', () => {
+  it('puts her trades and the big market days on their days', () => {
     const rows = fundRows(chart);
     expect(rows[0].buy?.amount_cents).toBe(25000);
     expect(rows[0].sell).toBeUndefined();
-    expect(rows[1].note).toBe('Big jump today.');
+    expect(rows[1].move).toBe('10.0');
+    expect(rows[0].move).toBeUndefined();
     expect(rows[1].close).toBe(440);
+  });
+});
+
+describe('big market days', () => {
+  it('keeps the database’s one decimal, from text or a number', () => {
+    expect(bigMove('-6.3')).toBe('-6.3');
+    expect(bigMove(-6.3)).toBe('-6.3');
+    expect(bigMove(2.0)).toBe('2.0');
+    expect(bigMove('3')).toBe('3.0');
+    expect(bigMove(undefined)).toBeUndefined();
+    expect(() => bigMove('6.25')).toThrow();
+  });
+  it('says "▼ down 6.3%" and "▲ up 3.5%"', () => {
+    expect(bigMoveWords('-6.3')).toEqual({ arrow: '▼', up: false, text: 'down 6.3%' });
+    expect(bigMoveWords('3.5')).toEqual({ arrow: '▲', up: true, text: 'up 3.5%' });
+  });
+  it('has the one general note, word for word', () => {
+    expect(BIG_DAYS_NOTE).toBe(
+      'Markets have big days in both directions — sometimes a few in a row. One big day doesn’t tell you what comes next, and over many years markets have usually recovered from drops.',
+    );
   });
 });
 

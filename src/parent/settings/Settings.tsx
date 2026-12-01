@@ -1,5 +1,5 @@
 // Settings: rates (with specials), the deposit cap, how long Dad has to answer a
-// request, inflation, dividend yields, feature switches, market-move notes, the ?
+// request, inflation, dividend yields, feature switches, the ?
 // explanations, resetting a girl's PIN (Logins), and the Download backup button
 // (BackupDownload, stage 5).
 // Every change shows a summary and exactly what the girls will be told
@@ -17,7 +17,6 @@ import {
   TEXT,
   parseDays,
   parsePercent,
-  parseWords,
   type SettingCard,
   type SettingsData,
   parseCap,
@@ -147,7 +146,6 @@ export default function Settings() {
   );
 
   const e = data.expiry;
-  const notesShown = data.notes.length;
 
   return (
     <section className="set" aria-labelledby="set-title">
@@ -379,65 +377,6 @@ export default function Settings() {
 
       {/* Wording ----------------------------------------------------------------------- */}
       <div className="set__group" id="set-wording">
-        <section className="set__card" aria-labelledby="set-notes">
-          <h2 id="set-notes">{TEXT.notesTitle}</h2>
-          <p className="set__muted">{TEXT.notesExplain}</p>
-          {(['up', 'down'] as const).map((d) =>
-            settingRow(
-              `note_${d}`,
-              d === 'up' ? TEXT.noteUp : TEXT.noteDown,
-              d === 'up' ? data.note_up : data.note_down,
-              {
-                settingKey: `market_move_note_${d}`,
-                heading: TEXT.noteHeading(d === 'up'),
-                input: {
-                  kind: 'textarea',
-                  label: TEXT.noteWordsLabel,
-                  initial: (d === 'up' ? data.note_up : data.note_down).value,
-                  parse: (t) => parseWords(t, 300),
-                },
-                yes: () => TEXT.yesWords,
-              },
-              { buttonLabel: TEXT.changeNote(d === 'up'), long: true },
-            ),
-          )}
-          <h3 className="set__sub">{TEXT.writtenTitle(notesShown, data.notes_total)}</h3>
-          {notesShown === 0 ? (
-            <p className="set__muted">{TEXT.noNotes}</p>
-          ) : (
-            <ul className="set__list">
-              {data.notes.map((n) => (
-                <li key={n.id} className="set__row">
-                  <span className="set__row-label">{TEXT.noteFor(n)}</span>
-                  {open === `note:${n.id}` ? (
-                    <WordingEdit
-                      action="edit_note"
-                      target={n.id}
-                      initial={n.body}
-                      max={300}
-                      label={TEXT.noteWordsLabel}
-                      onBack={back}
-                      onDone={finished}
-                    />
-                  ) : (
-                    <>
-                      <p className="set__words">{n.body}</p>
-                      <button
-                        type="button"
-                        className="set__btn set__btn--small set__btn--quiet"
-                        aria-label={TEXT.editNote(n)}
-                        onClick={() => start(`note:${n.id}`)}
-                      >
-                        Edit
-                      </button>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
         <GlossarySection data={data} open={open} start={start} back={back} finished={finished} />
       </div>
 

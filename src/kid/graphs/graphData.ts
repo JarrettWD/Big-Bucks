@@ -262,7 +262,8 @@ export interface FundChart {
      * money as fixed), 'kept' if the old close was in her favour (the price she got). */
     fixed?: 'fixed' | 'kept';
   }[];
-  notes: { d: string; body: string }[];
+  /** Big market days (block 2, S1): each day a close moved more than 2%, to one decimal. */
+  big_days: { d: string; pct: number | string }[];
   range_growth_pct: number | string | null;
   range_earned_cents: Cents | null;
   holding: {
@@ -282,10 +283,11 @@ export interface FundRow {
   pctText: string;
   buy?: FundChart['trades'][number];
   sell?: FundChart['trades'][number];
-  note?: string;
+  /** That day's big move, as a percent to one decimal ("-6.3"), if it was a big day. */
+  move?: string;
 }
 
-/** Each close, with her trade and any market-move note on that day. */
+/** Each close, with her trade and the day's big move, if it was a big market day. */
 export function fundRows(c: FundChart): FundRow[] {
   return c.closes.map((x) => ({
     day: x.d,
@@ -295,8 +297,16 @@ export function fundRows(c: FundChart): FundRow[] {
     pctText: String(x.pct),
     buy: c.trades.find((t) => t.d === x.d && t.side === 'buy'),
     sell: c.trades.find((t) => t.d === x.d && t.side === 'sell'),
-    note: c.notes.find((n) => n.d === x.d)?.body,
+    move: bigMove(c.big_days.find((b) => b.d === x.d)?.pct),
   }));
+}
+
+/** A big day's move as the database wrote it, to one decimal ("-6.3", "2.0"), or undefined. */
+export function bigMove(pct: number | string | undefined): string | undefined {
+  if (pct === undefined) return undefined;
+  const m = /^(-?)(\d+)(?:\.(\d))?$/.exec(String(pct));
+  if (!m) throw new Error(`Not a one-decimal percent: "${pct}"`);
+  return `${m[1]}${m[2]}.${m[3] ?? '0'}`;
 }
 
 /**
