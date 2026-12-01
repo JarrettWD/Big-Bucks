@@ -1,6 +1,6 @@
 # Block 2 plan: the Jan 2 batch (for Dad's review before Dec 9)
 
-Status: **proposed, not approved.** Written 2026-11-30. Nothing here is built yet. Dad's frame and dates are in `docs/plans/stage-12-plan.md`. Production session 2 is **Sat Jan 2**, the last merge is **Thu Dec 31**, and Dad is away Dec 9–23.
+Status: **approved by Dad 2026-11-30**, with three additions: (1) M1 includes the health-check warning when last night's slowest call took more than 4 s; (2) the large-data outage test reports its slowest call, and more than 4 s is a failure to investigate, never a flaky retry; (3) M1 and M2 reports go to Dad before they merge. Money items M1–M4 are built Dec 24–31. S1 and S2 are built on `block-2` overnight on Nov 30, after the freeze candidate is green. Written 2026-11-30. Dad's frame and dates are in `docs/plans/stage-12-plan.md`. Production session 2 is **Sat Jan 2**, the last merge is **Thu Dec 31**, and Dad is away Dec 9–23.
 
 Each item below still gets Dad's OK on this plan, its tests first for any money rule, a report with screenshots at phone (360 px), tablet and desktop, and Dad's review of the diff before it merges. Every database change is a **new** migration; no committed one is edited. Every new table, view or function restates its grants, and every new table gets its rows in `explicit_grants_test.sql`.
 
@@ -60,7 +60,7 @@ Each item below still gets Dad's OK on this plan, its tests first for any money 
 **A question for Dad: headroom for later years.** One day per call is safe for a long time, but not forever:
 - **Why:** one day's reconcile checks every account's whole history, so it slows as history grows. On production today it takes 0.29 s (1 account, about 2 months). From the demo's figures, three accounts should take roughly 2 s per day after 1 year and 6 s after 3 years.
 - **My proposal (small, not money):** the health check warns when the slowest call in last night's run took more than **4 s**, half the limit. That gives years of notice before anything fails. A faster reconcile, or one account per call, can then be planned calmly.
-- **Dad decides:** include that warning in M1, or leave it for after launch.
+- **Dad decided (2026-11-30): included in M1.** The large-data outage test reports its slowest call; more than 4 s fails the test and is investigated, never retried as flaky.
 
 **Tests:**
 1. **pgTAP, known answers (written first):**
@@ -72,7 +72,8 @@ Each item below still gets Dad's OK on this plan, its tests first for any money 
    - Load a big local data set: 3 accounts with 2 years of history (daily accruals, monthly interest, GICs, fund trades and dividends), well beyond the demo.
    - Stop the timer for 10 days (crossing a 1st and a dividend day), then run the evenings as the timer would.
    - Expect every day to finish; every `posting_key` once; every job once a day; reconcile ok every day.
-   - Record the slowest call. It must stay under 4 s, and its time is reported to Dad.
+   - Record the slowest call and report it to Dad. More than 4 s fails the test: investigate it, never retry it as flaky.
+   - The morning health check warns when last night's slowest call took more than 4 s (from the run's result).
 4. **The time machine, locally, to the cent.**
 
 **Rollback:** redeploy nightly v5 (its sha256 is recorded on Jan 2 morning). No migration is involved.
