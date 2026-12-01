@@ -279,9 +279,9 @@ Shown when she tries something the house rules don't allow. Nothing happens, and
 - **Fund buy:** Bought {units} units of {fund} at {price} each.
 - **Split:** {new}-for-{old} split: your {units before} units became {units after}. Each unit is worth less, so your holding is worth the same.
 
-## 5. Market-move notes (on the Graphs tab)
+## 5. Market-move notes (no longer shown to the girls)
 
-Shown on a day a fund's close moves more than 2%. Dad can change the standard wording below from **Settings → Market-move notes** (used for new notes from the day he picks), and reword any note already written; each change is logged. Edits made in the app aren't copied back here.
+**Replaced by big market days** (block 2, S1, Dad 2026-11-16): since then the Graphs tab works each big day out live from the stored closes, under one general note (§10). The nightly still writes these note rows with the standard wording below, but they aren't shown, and **Settings → Market-move notes** is gone.
 
 - **Big drop:** Big drop today. This happens a few times a year. Long-term, markets have recovered.
 - **Big jump:** Big jump today. Markets go up and down, and one great day doesn't mean the next will be.
@@ -340,6 +340,11 @@ From the app's screens (`src/kid/home/`, `src/kid/GicChoice.tsx`, `src/kid/Histo
 ### Home
 
 - **Total worth** · Watch your bucks grow.
+  - **"Why save? Why invest?"** (block 2, S2; approved by Dad 2026-11-14): the Total worth **?** ends with a link, **Why save? Why invest? →**, that opens four cards, one at a time: each card's title and words, then **Next** (or **Done** on the last). Each card is a glossary entry, so Dad rewords it in Settings → **?** explanations (at most 400 letters); a blank line starts a new paragraph. The link hides if any card is missing.
+    1. **Why save?** Saving means keeping some of your money for later instead of spending it all now. It helps you reach something bigger, like a wish on your Wish List. It also gives you a cushion for surprises, like a broken bike or a gift you forgot.
+    2. **Why does interest help?** When your money is in savings or a GIC, the bank pays you a little extra for keeping it there. (In Big Bucks, that's Mom and Dad.) That's interest: your money earning money. The longer you leave it, the more it earns, and later your interest earns interest too.
+    3. **Why do rising prices matter?** Most things cost a little more each year. That's called inflation. Money that just sits still buys a bit less every year. Money that grows at least as fast as prices keeps up.
+    4. **Why do funds go up and down?** A stock fund owns tiny pieces of many real companies. Its price changes every day, and it can drop, sometimes a lot. Over many years, funds like these have usually grown more than savings, but nobody knows what will happen next. That's why fund money is money you can leave alone for a long time. Then, as its own paragraph: You choose your mix. There's no single right answer, just trade-offs.
 - **"Your GIC grew!" card:** Your {term} GIC earned {interest}, so you now have {total}. Choose what happens next by {last day to choose}. · **Choose what's next**
 - **Her days to choose are over** (block 1, item 4; Dad 2026-11-24): from the midnight after her last day to choose until the evening run, the card stays, calm, with the button greyed out: ⏰ **Time's up for this GIC.** Your {total} goes into your savings tonight. · **Choose what's next** (greyed out). The database says when (`gic_positions.choice_over`), never the phone's clock.
 - **Notices:** the newest unread notice, with **Got it**; under it, "1 more new notice" or "{n} more new notices". GIC "ready" notices aren't repeated here, because a waiting GIC has its own card.
@@ -560,7 +565,7 @@ From the app's screens (`src/kid/notices/`, `src/kid/home/ActivityList.tsx`, `sr
 
 ## 10. Graphs (stage 7)
 
-From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code change. The market-move notes themselves are §5; the database's own errors are §2, "Graphs". The two new **?** words, **Growth** and **Money earned**, are in the glossary.
+From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code change. Big market days are worked out live (below); the old market-move notes are §5; the database's own errors are §2, "Graphs". The two new **?** words, **Growth** and **Money earned**, are in the glossary.
 
 ### Every graph
 
@@ -640,7 +645,10 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
   - **After a fix that changed nothing for her** (the old close was in her favour): the price she got, then "· price fixed, you kept the better price **?**". Example: "You sold $20.00 at $650.10 · price fixed, you kept the better price".
   - The **?** (glossary "Price fixed", editable in Settings → ? explanations): "The price Big Bucks first used for this day was wrong. Mom and Dad fixed it, and you got everything you were owed. Your notice has the details."
   - The graph's pop-up and the table's "You" column say the same, without the **?**.
-- **Big market days:** {date} · {the market-move note}
+- **Big market days** (block 2, S1, Dad 2026-11-16): a day a fund's close moved more than 2% from the stored close before it, worked out live from the stored closes (so a fixed close fixes its big day). A weekly backfill close never counts, and a split counts in after-split terms, so it's never a big day.
+  - Under the heading, once: "Markets have big days in both directions — sometimes a few in a row. One big day doesn't tell you what comes next, and over many years markets have usually recovered from drops."
+  - Then one line per day: {date} · ▼ down {n}% / ▲ up {n}%, to one decimal, the arrow and words in the calm down / up colours. Example: "Nov 5 · ▼ down 6.3%".
+  - The graph's ◆ pop-up says the same ("▼ down 6.3%"), and the table's Change column adds it: "+4.20% · ▼ down 6.3%".
 - Buying low and selling high is hard to time. Nobody knows tomorrow's price.
 - **Table:** Day · Unit price · Change · You
 

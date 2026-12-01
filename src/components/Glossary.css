@@ -73,3 +73,28 @@
   font-weight: 600;
   font-size: 1.15rem;
 }
+
+/* "Why save? Why invest? →" under the Total worth explanation (block 2, S2). */
+.explain__more {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 2px solid var(--bb-purple);
+  border-radius: 14px;
+  background: var(--bb-white);
+  color: var(--bb-purple);
+  font-family: var(--bb-font-heading);
+  font-weight: 600;
+  font-size: 1rem;
+  text-align: center;
+  cursor: pointer;
+}
+.explain__card h2:focus {
+  outline: none;
+}
+.explain__card h2:focus-visible {
+  outline: 3px solid var(--bb-gold);
+  outline-offset: 2px;
+}

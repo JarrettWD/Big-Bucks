@@ -14,6 +14,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Explain } from '../../components/Glossary';
+import { WHY_CARDS } from './whyCards';
 import { fundLabel } from '../fundNames';
 import { daysBetween, formatDate, formatPct, formatRate, termLabel } from '../../lib/format';
 import { formatCents } from '../../lib/money';
@@ -71,7 +72,7 @@ export default function Home() {
         <div className="home">
           <section className="hero" aria-labelledby="h-total">
             <h1 id="h-total" className="hero__label">
-              Total worth <Explain term="Total worth" light />
+              Total worth <Explain term="Total worth" light cards={WHY_CARDS} />
             </h1>
             <Money
               cents={data.balances.total_worth_cents}
@@ -150,7 +151,7 @@ function BasicHome({
     <div className="home home--single home--basic">
       <section className="hero hero--basic" aria-labelledby="h-total">
         <h1 id="h-total" className="hero__label">
-          Total worth <Explain term="Total worth" light />
+          Total worth <Explain term="Total worth" light cards={WHY_CARDS} />
         </h1>
         <Money cents={b.total_worth_cents} updating={data.updating} className="hero__amount" />
       </section>

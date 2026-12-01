@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import { LocalDb } from '../scripts/timemachine/db.ts';
 import { formatCents } from '../src/lib/money.ts';
 import { kid, kidSignIn } from './helpers';
+import { check, SIZES } from './layoutCheck';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -175,4 +176,66 @@ test('she renews her matured GIC, after a clear summary', async ({ page }) => {
   await expect(page.locator('.activity__title').first()).toHaveText(
     'Renewed: a new 1-month GIC at 2.5%',
   );
+});
+
+// Block 2, S2: "Why save? Why invest?" from the ? beside Total worth: four cards, one at a time,
+// their words straight from the glossary (Dad rewords them in Settings), at three sizes and with
+// large text on a small phone.
+test('"Why save? Why invest?" opens four cards from Total worth, one at a time', async ({
+  page,
+}) => {
+  const terms = [
+    'Why save?',
+    'Why does interest help?',
+    'Why do rising prices matter?',
+    'Why do funds go up and down?',
+  ];
+  const db = await LocalDb.connect();
+  let words: Record<string, string>;
+  try {
+    const rows = await db.q<{ term: string; kid_text: string }>(
+      `select term, kid_text from public.glossary where term = any($1)`,
+      [terms],
+    );
+    words = Object.fromEntries(rows.map((r) => [r.term, r.kid_text]));
+  } finally {
+    await db.close();
+  }
+  expect(Object.keys(words).sort()).toEqual([...terms].sort());
+
+  const robin = kid('Robin');
+  await kidSignIn(page, robin.username, robin.pin);
+  const open = async () => {
+    await page.getByRole('button', { name: 'What does "Total worth" mean?' }).first().click();
+    await page.getByRole('button', { name: 'Why save? Why invest? →' }).click();
+  };
+
+  await open();
+  const dialog = page.getByRole('dialog');
+  for (const [i, term] of terms.entries()) {
+    await expect(dialog.getByRole('heading', { name: term })).toBeFocused();
+    await expect(dialog).toContainText(words[term].split('\n\n')[0]);
+    if (i < terms.length - 1) await dialog.getByRole('button', { name: 'Next' }).click();
+  }
+  await expect(dialog).toContainText(
+    "You choose your mix. There's no single right answer, just trade-offs.",
+  );
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Screens: the first and last card at small phone, tablet and desktop; large text on a phone.
+  for (const size of SIZES.filter((s) =>
+    ['small-phone', 'tablet-portrait', 'desktop'].includes(s.name),
+  )) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await open();
+    await check(page, `why-cards-1-${size.name}`, 1);
+    for (let i = 0; i < 3; i++) await dialog.getByRole('button', { name: 'Next' }).click();
+    await check(page, `why-cards-4-${size.name}`, 1);
+    await dialog.getByRole('button', { name: 'Done' }).click();
+  }
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open();
+  for (let i = 0; i < 3; i++) await dialog.getByRole('button', { name: 'Next' }).click();
+  await check(page, 'why-cards-4-small-phone-large-text', 1.3);
 });
