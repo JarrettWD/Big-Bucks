@@ -238,4 +238,12 @@ test('"Why save? Why invest?" opens four cards from Total worth, one at a time',
   await open();
   for (let i = 0; i < 3; i++) await dialog.getByRole('button', { name: 'Next' }).click();
   await check(page, 'why-cards-4-small-phone-large-text', 1.3);
+  // The card fits the screen (a long one scrolls inside itself), and its title is on screen.
+  const box = (await dialog.boundingBox())!;
+  expect(box.y, 'the card starts on screen').toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, 'the card ends on screen').toBeLessThanOrEqual(780);
+  await expect(
+    dialog.getByRole('heading', { name: 'Why do funds go up and down?' }),
+  ).toBeInViewport();
+  await dialog.getByRole('button', { name: 'Done' }).click();
 });

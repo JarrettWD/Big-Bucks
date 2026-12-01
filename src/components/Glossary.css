@@ -44,6 +44,11 @@
   background: var(--bb-white);
   color: var(--bb-ink);
   box-shadow: 0 10px 30px rgb(0 0 0 / 25%);
+  /* Never taller than the screen: with large text a long card scrolls inside itself, so its
+     title is never pushed off the top (block 2, S2, found at 360 px with large text). */
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .explain__card h2 {
   margin: 0 0 0.5rem;
