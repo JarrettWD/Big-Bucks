@@ -6,7 +6,13 @@ import { supabase } from '../../lib/supabase';
 import type { ChangePreview } from './settingsText';
 
 export type PreviewAction =
-  'set_setting' | 'add_rate' | 'edit_note' | 'edit_glossary' | 'cancel_change';
+  | 'set_setting'
+  | 'add_rate'
+  | 'edit_note'
+  | 'edit_glossary'
+  | 'cancel_change'
+  | 'record_market_closure'
+  | 'record_early_close';
 
 /**
  * Asks the database what the change would do, after Dad pauses typing. `args`

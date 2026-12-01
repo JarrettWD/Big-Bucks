@@ -66,6 +66,20 @@ About **6 sessions** realistically fit in those 8 days (Christmas included). Mus
 
 **Fits: 1–5 (6 sessions). Doesn't fit: 6 and 7 (2½ sessions)**, which arrive after launch as "What's new" surprises. Neither touches money. Item 6 shows how existing interest was worked out, so it gets a known-answer test when it comes.
 
+**Also in the Jan 2 batch (Dad, 2026-11-27, small and with item 1's review):**
+- **(a) The agreement title shows "(version N)" only when she re-signs a changed agreement, never on her first one.** Today `agreement_render` adds it to any version after 1, so the girls' first agreement at launch would read "Your Big Bucks agreement (version 2)". A replacement of that read-only function, with a pgTAP test for both cases.
+- **(b) The "Sign your Big Bucks agreement with Dad first" refusals become "with Mom or Dad".** They sit in `require_agreement`, which guards deposits and moves, so they wait for the money review.
+- **(c) The database refuses a late Decline (Dad, 2026-11-27).** Today `decline_request` still works on a request past its 7 days, until the evening run expires it (found in block 1 item 4's sweep). No money moves either way, but the request ends "declined" instead of "ran out of time", and a withdrawal's hold comes off at the Decline instead of at the run. Fix: refuse from `expires_at`, like `approve_request`, with a known-answer test (a Decline one minute after `expires_at` is refused while the request still says waiting). Decline releases a hold, so this is a money-path change for the money review. Block 1 already greys out Decline in the app.
+
+- **(d) The catch-up does one day per database call (Dad, 2026-11-28: a must-have before launch, money path, full treatment).**
+  - **The problem (found in block 1 item 4):** each call of the nightly Edge Function's catch-up does up to 5 days (`STEP_DAYS = 5`, passed to `run_daily(through, 5)` and `reconcile_through(through, 5)`). On the local demo late in the end-to-end suite (6 accounts, about 5 months of history), one day's reconcile takes about 1.7 s, so 5 days is about 8.5 s. That's over the 8-second database limit: the call fails with "canceling statement due to statement timeout", and the next call tries the same 5 days again, so the catch-up never moves on. A normal evening does one day, so this only bites after missed days, and it grows with the girls' history.
+  - **Fix:** every database call does **one** day (`run_daily(through, 1)` and `reconcile_through(through, 1)`). The Edge Function keeps looping, call after call, until the work is done or its 125 s are used up, and the next timer run carries on. So each call stays well under 8 s however much history there is. A faster reconcile isn't part of the fix.
+  - **Tests:**
+    - a known-answer test that a catch-up of several days does exactly one day per call, in order, and stops with the "more" flag set;
+    - the time machine (the simulated year, to the cent);
+    - an end-to-end test that catches up after a long outage on a large data set (months of history, more than the demo), finishes every day, and posts nothing twice (every `posting_key` once, every job once a day, reconcile ok).
+  - **Before then (read-only, Nov 28):** how long one day's reconcile takes on production today; see PROGRESS.
+
 **If Dad has Dec 6–8 at the PC:** building #4 and #5 then (on a branch, shipped Jan 2; nothing reaches production in the freeze) frees two sessions, so #6 fits too. That's Dad's call.
 
 **Review points:** each item's plan and diff as in block 1. #1 gets Moose's plan review, since it's money. **Thu Dec 31, the release candidate**: everything merged, the full local suite, end-to-end twice, **`npm run timemachine` locally** (block 2 has a money change), `rollback:check`, CI green.
@@ -207,7 +221,12 @@ Tell me when each is done (with request numbers and times), and I'll check it re
 3. **`prelaunch_reset('clear the test history')`**: the database owner, in the SQL Editor (never with a sign-in). Then read-only: the cleared tables are empty, the kept ones are unchanged, and there's one row in `prelaunch_resets`.
 4. **`launched_at` set.** Then check that `prelaunch_reset` now refuses.
 5. **The girls' accounts** with the setup script.
-6. **Every phase 2 feature switched to "Everyone"** in Settings.
+6. **Every phase 2 feature switched to "Everyone"** in Settings, **before either girl signs in** (Dad, 2026-11-27). When she finishes onboarding, every feature already on for her is marked as seen, so she never gets its "What's new" card (some of those cards were written before later wording changes, for example the inflation switch's old name). A feature switched on after that would show her its card.
+   - All nine switches: wish list, personalisation, badges, inflation, what-if, compare the markets, reflection, statements, view modes.
+   - Start date **Jan 9, today**. A switch counts only from its start date, so a Jan 10 start would still be off when she onboards.
+   - **Read-only check before step 7** (SQL Editor): every row says `true`.
+     `select a.name, f.name as feature, public.feature_enabled(f.name, a.id) from public.accounts a cross join public.feature_list() f where not a.is_test order by 1, f.sort_order;`
+     If any row says `false`, stop: don't let a girl sign in until it's fixed.
 7. **Each girl, one at a time:** install on her phone, log in with her username and PIN, onboarding, the agreement (version 2, "matures") signed by her and countersigned by Dad.
 8. **The deposit cap:** if Dad wants a different starting cap than $1,000, change it now. Both girls get the notice, which ticks that box. Otherwise it's ticked the first time it changes.
 9. **Read-only:** reconcile clean for both girls; no alerts; the parent log has every step.
@@ -220,3 +239,5 @@ Tell me when each is done (with request numbers and times), and I'll check it re
 ## 8. After launch (not scheduled yet)
 
 - **The database suite fails loudly if it runs short (Dad, 2026-11-27).** Run on a database the demo or the end-to-end tests have just loaded, `supabase test db` gives about 1,549 tests instead of 2,386 and says FAIL in among the output. That's easy to misread as a real result. The fix: a wrapper (`npm run test:db`) that resets the local database first, then fails with a plain message if the total is below the expected count, with the expected count kept in one place in the repo and raised whenever tests are added. CI uses the same wrapper. Test tooling only; no money logic.
+- **Make the daily reconcile incremental (Dad, 2026-11-30; target within the first year).** Today one day's reconcile re-checks every account's whole history, so its time grows with history (block-2-plan, M1). Re-check only what changed since the last clean day, or one account per call, so the time stays flat. The 4-second health-check warning from M1 says when it's needed. Money path: full treatment (plan, Moose, known-answer tests, time machine).
+- **Say the deposit limit once (Dad, 2026-11-29).** When the red "That's over your deposit limit. You can put in up to $X more." shows under the amount, the grey hint above it ("You can put in up to $X more.") says the same thing again. Hide the grey hint while the red message shows. Screen only (`src/kid/trade/Trade.tsx`), with a Vitest or end-to-end check.

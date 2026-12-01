@@ -186,7 +186,7 @@ The Dashboard shows "There's still no Dow Jones close for …", and the morning'
    - **"Our standard API rate limit…" or "Thank you for using Alpha Vantage"**: the free key's limit; it carries on the next day.
    - **"Invalid API call"**: the key or the symbol is wrong. Check `ALPHAVANTAGE_API_KEY` (**Edge Functions** → **Secrets**), then stop and ask.
    - **No rows at all for today**: the timer isn't calling the function. Check step 6.4 and step 7, then stop and ask.
-3. **The market really was closed that day** (a day of mourning, an outage): the screen for recording a closure isn't built yet (later in Stage 4). Stop and ask.
+3. **The market really was closed that day, or closed early** (a day of mourning, an outage), and the exchange says so: Dashboard → **Record a market closure** (under the alerts). Choose the market, the day, "Closed all day" or "Closed early" (and the time, Toronto time), and say why. The screen shows each girl's trade that moves to the next close and her notice word for word, and the log line. Nothing happens until **Yes, record it**. It can't be undone from the app, so check the exchange's own notice first; if anything looks wrong, stop and ask.
 4. Never type a close in yourself from memory or another site's rounded number. A wrong close is fixed only with the exchange's real number, through **Fix a close** (below).
 
 ## A stored close is wrong ("Fix a close")
@@ -316,7 +316,7 @@ With your OK, Claude clones the empty repo to `C:\BigBucksBackup\big-bucks-backu
 ### 7. ✋ The first backup
 
 1. The `big-bucks-backups` repo → **Actions** → **Backup** → **Run workflow** → **Run workflow**.
-2. It takes about 2 minutes. When it's green, **Code** shows a commit like "Backup 2026-10-15: 34 tables, … rows, … ledger rows", and a `backup` folder.
+2. It takes about 2 minutes. When it's green, **Code** shows a commit like "Backup 2026-10-15: 34 tables, … rows, … ledger rows", and a `backup` folder. From Dec 6 the date in it is the Alberta date (an evening backup is labelled by its own day, not the next UTC day); `counts.json` keeps the exact time in UTC.
 3. If it's red, the message says why. "password authentication failed" or "Tenant or user not found" means the connection string (step 4); "certificate verify failed" or "self-signed certificate" means the certificate (step 4.5). Check it; if it still fails, stop and ask. Don't switch the login to `postgres`.
 
 ### 8. ✋ The health check from its new home

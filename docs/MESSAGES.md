@@ -171,12 +171,12 @@ Shown when she tries something the house rules don't allow. Nothing happens, and
 
 - Only a kid's account can do this.
 - **The agreement isn't fully signed** (pre-launch audit, 2026-10-08; withdrawals, fund trades, buying or breaking a GIC, finishing onboarding):
-  - Not signed yet: Sign your Big Bucks agreement with Dad first.
+  - Not signed yet: Sign your Big Bucks agreement with Dad first. (These refusals become "with Mom or Dad" in block 2, Jan 2: they sit in `require_agreement`, which guards money moves, so they don't change before the freeze. Onboarding's own step refusal already says "Sign your Big Bucks agreement with Mom or Dad first.")
   - A new version (only new deposits wait; everything else keeps working under the version they both signed: Dad, 2026-10-08):
     - She hasn't signed it yet: Dad changed the house rules. Read your new agreement and sign it with Dad. New deposits wait until you have both signed.
     - She has, Dad hasn't yet: You signed the new agreement! New deposits wait until Dad signs it too.
   - Her first agreement, before Dad signs, a second deposit: Your first deposit is already waiting for Dad.
-  - **Her Home banner** while a new version waits: "Dad changed the house rules. Read your new agreement and sign it with Dad. New deposits wait until you have both signed. Everything else works like before." · **Read it**; after she signs: "You signed the new agreement! New deposits wait until Dad signs it too."
+  - **Her Home banner** while a new version waits: "Dad changed the house rules. Read your new agreement with Mom or Dad and sign it. New deposits wait until you have both signed. Everything else works like before." · **Read it**; after she signs: "You signed the new agreement! New deposits wait until Dad signs it too."
   - Dad hasn't countersigned: Dad hasn't signed your agreement yet. As soon as he does, this will work.
 - **Dad, approving for a girl who never signed:** {name} hasn't signed her Big Bucks agreement yet, so nothing can be approved.
 - **Dad, approving before he has countersigned:** {name} signed her agreement and is waiting for you to sign it too. Sign it first (it's at the top of Approvals), then approve this.
@@ -341,6 +341,7 @@ From the app's screens (`src/kid/home/`, `src/kid/GicChoice.tsx`, `src/kid/Histo
 
 - **Total worth** · Watch your bucks grow.
 - **"Your GIC grew!" card:** Your {term} GIC earned {interest}, so you now have {total}. Choose what happens next by {last day to choose}. · **Choose what's next**
+- **Her days to choose are over** (block 1, item 4; Dad 2026-11-24): from the midnight after her last day to choose until the evening run, the card stays, calm, with the button greyed out: ⏰ **Time's up for this GIC.** Your {total} goes into your savings tonight. · **Choose what's next** (greyed out). The database says when (`gic_positions.choice_over`), never the phone's clock.
 - **Notices:** the newest unread notice, with **Got it**; under it, "1 more new notice" or "{n} more new notices". GIC "ready" notices aren't repeated here, because a waiting GIC has its own card.
 - **Savings:** On hold · Free to use (only while a request is holding money) · Earning {rate} a year, with the **?** for "Interest rate" (below) · Changing to {new rate} on {date} (when a change is announced)
   - **The Interest rate ? beside her rate** (Dad, 2026-10-26): the glossary words, then her own lines, worked out by the database (`kid_rate_help`):
@@ -350,6 +351,7 @@ From the app's screens (`src/kid/home/`, `src/kid/GicChoice.tsx`, `src/kid/Histo
 - **GICs:** No GICs right now. A GIC locks your money away for a while and pays more interest than savings.
   - Each GIC: {amount} · {term} at {rate} · Ready {date} · {n} days to go · Earns {interest} by then
   - Matured and waiting: Ready now! · **Choose**
+  - Her days to choose are over (block 1, item 4): ⏰ Time's up for this GIC. Your {total} goes into your savings tonight. · **Choose** (greyed out)
 - **Stock funds:** Your mix · {fund} {n}% · Last market day, {date} (with the **?** for "Daily change")
   - Each fund: {fund} **?** · Yours: {value}, or You don't own any yet
   - The fund **?** (glossary, one per fund; Dad, 2026-10-19):
@@ -404,6 +406,7 @@ From the app's screens (`src/kid/home/`, `src/kid/GicChoice.tsx`, `src/kid/Histo
   - **Yes, do it** · **Go back**
 - **Done:** 🎉 Done! Your {total} is growing in a new {term} GIC. Great patience! · or: Your {total} is in savings. · **Back to Home**
 - **Nothing to choose** · There's nothing to choose for this GIC right now.
+- **Opened after her days to choose are over** (block 1, item 4): ⏰ **Time's up for this GIC.** Your {total} goes into your savings tonight. · **Back to Home**
 
 ### Glossary change
 
@@ -510,6 +513,11 @@ Each line ends with "· asked {date}". With nothing waiting: Nothing waiting rig
 
 - Asked to put in {amount} · Waiting for Dad
 - Asked to take out {amount} · Dad can say yes from {time} (after the 24 hours: Waiting for Dad)
+- **Past its days** (block 1, item 4; Dad 2026-11-27), with ⏰ instead of ⏳ and no "asked" date. Only deposits and withdrawals wait for Dad, so only they run out of time:
+  - Asked to take out {amount} · This request ran out of time. It will be cancelled tonight, and its money is no longer on hold after that.
+  - Asked to put in {amount} · This request ran out of time. It will be cancelled tonight.
+  - The run expires requests once each evening, so one that runs out after tonight's run says **tomorrow evening** instead of tonight (the database says which: `cancels_tonight`).
+  - **Dad's Approvals** (parent only), Approve and Decline greyed out: Ran out of time on {date and time}. It will be cancelled tonight, and the {amount} she had on hold goes back to her then. (A deposit: Ran out of time on {date and time}. It will be cancelled tonight.) The same "tomorrow evening" rule. Until Nov 2026: "This has expired. Tonight's run releases it, and she's told why."
 - Buying {fund}: {amount} · Waiting for today's 3:00 pm close (Nov 9) · asked Nov 6
 - Selling {fund}: {amount} or all of it · the same waiting line (see §7, History lines)
 
@@ -628,6 +636,10 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
 - **The whole fund:** Over the whole time shown, the {fund} went up {percent}. / …went down {percent}. / …didn't change.
 - The marks: ▲ **You bought** · ▼ **You sold** · ◆ **Big market days**
 - Her trades: {date} · You bought {amount} at {price} / You sold {amount} at {price}
+  - **After "Fix a close" added units or money** (Stage 12 block 1, Dad 2026-11-16): the fixed close and what the fix gave her, then "· price fixed **?**". Example: "You bought $10.00 at $523.33 · price fixed". A fixed sale of everything shows the money the fix added (not its interest).
+  - **After a fix that changed nothing for her** (the old close was in her favour): the price she got, then "· price fixed, you kept the better price **?**". Example: "You sold $20.00 at $650.10 · price fixed, you kept the better price".
+  - The **?** (glossary "Price fixed", editable in Settings → ? explanations): "The price Big Bucks first used for this day was wrong. Mom and Dad fixed it, and you got everything you were owed. Your notice has the details."
+  - The graph's pop-up and the table's "You" column say the same, without the **?**.
 - **Big market days:** {date} · {the market-move note}
 - Buying low and selling high is hard to time. Nobody knows tomorrow's price.
 - **Table:** Day · Unit price · Change · You
@@ -719,28 +731,30 @@ One card at a time, and every card is part of onboarding (there is no skip). **B
 
 ### 4. Your Big Bucks agreement
 
-- **Title:** Your Big Bucks agreement
-- **Intro:** These are the house rules. Read them with Dad, and ask about anything that doesn't make sense. When you both agree, you each sign. A copy stays in your history.
+This is **version 2** (Dad, 2026-11-27; `20261128000000_agreement_v2.sql`), the one the girls sign at launch. "Mom or Dad" wherever it's about reading, talking or asking; "Dad" only where it's something only his parent sign-in can do. Version 1 stays in the database exactly as signed: its intro and sign line said "with Dad" ("When you both agree, you each sign."), rule 2 ended at "grow past {cap}.", rule 8 said "When a GIC finishes", and rule 14 said "tell Dad."
+
+- **Title:** Your Big Bucks agreement (version 2)
+- **Intro:** These are the house rules. Read them with Mom or Dad, and ask about anything that doesn't make sense. When you agree, you sign, and then Dad signs too. A copy stays in your history.
 - **The rules:**
   1. 💵 **The money is real.** Dad keeps the cash, and Big Bucks keeps track of every cent he owes you.
-  2. 🐷 **New money goes into savings first.** You can put in up to {cap} altogether. Taking money out gives you room again. Interest and growth don't count, so your money can grow past {cap}.
+  2. 🐷 **New money goes into savings first.** You can put in up to {cap} altogether. Taking money out gives you room again. Interest and growth don't count, so your money can grow past {cap}. Money comes out of savings too. To cash out a fund or GIC, move it to savings first.
   3. 🎁 **Birthday money and allowance can go in too.** Ask for a deposit the usual way, and it has to fit under your deposit cap.
   4. 🙋 **Dad says yes first** when money goes in or out, because real cash changes hands. Dad has up to {expiry_days} days to answer. If he hasn't answered by then, the request is cancelled and you can ask again.
   5. 😴 **Sleep on it.** When you ask to take money out, Dad waits at least {withdraw_wait_hours} hours before he can say yes, so you have time to think it over.
   6. ✋ **Money on hold.** While a request is waiting, its money is on hold **?**, so you can't use the same money twice.
   7. 🔢 **The smallest amounts** are {min_savings} for savings, and {min_invest} for a GIC or a stock fund.
-  8. 🔒 **A GIC is a promise.** You leave the money for the whole term. If you break the promise early, you get your money back but you lose all its interest. When a GIC finishes, you have {gic_choice_days} days to choose what's next, or it moves to your savings. (Still "finishes": this is the signed agreement; changing it means a new version for the girls to sign.)
+  8. 🔒 **A GIC is a promise.** You leave the money for the whole term. If you break the promise early, you get your money back but you lose all its interest. When a GIC matures **?**, you have {gic_choice_days} days to choose what's next, or it moves to your savings.
   9. 📉 **Stock funds go up and down, and losses are real.** If a fund is worth less when you sell, you get less. A big drop can turn $100 into $80, and sometimes less, for a while. Markets have usually come back, but it can take a long time.
   10. 📈 **One trade per fund each day.** You can buy or sell each fund once a day. Buys and sells happen at the next market close.
   11. 📣 **Rates can change**, like at a real bank. If a rate or your deposit cap is going down, Big Bucks tells you at least {cut_notice_days} days before. Good news, like a higher rate, can start right away. A GIC you already have keeps its rate.
   12. ⚖️ **Fair for both of you.** You and your sister get the same rates and the same rules.
   13. 🔍 **Ask any time.** If something ever looks wrong, tap "Something looks wrong?" and Dad will answer. If there's a mistake, Dad fixes it openly, with a note you can read, and rounding always goes your way.
-  14. 🔑 **Your PIN is yours.** Don't share it, not even with your sister. If you think someone knows it, tell Dad.
+  14. 🔑 **Your PIN is yours.** Don't share it, not even with your sister. If you think someone knows it, tell Mom or Dad.
   15. 👀 **Mom and Dad can see your account.** They can look at your Big Bucks screens any time, just like your wish list.
      - If the Wish List is off for her, the sentence ends at "any time."
 - **Dad's promises:** Dad keeps your cash safe, answers your requests, and fixes any mistake openly, with a note, rounding in your favour.
 - **Her signature:**
-  - I've read these rules with Dad, and I agree. — {name}
+  - I've read these rules with Mom or Dad, and I agree. — {name}
   - **Button:** Sign my agreement
 - **After she signs:**
   - You signed it! Now it's Dad's turn.
@@ -758,7 +772,7 @@ Only when a rule itself changes: a new rule, or a rule reworded. A number changi
 
 - **Notice** (to the bell):
   - Title: Your Big Bucks agreement has changed
-  - Body: Dad changed the house rules. Read the new version with Dad, and sign it when you both agree. Your old agreement stays in your history.
+  - Body: Dad changed the house rules. Read the new version with Mom or Dad, and sign it when you agree. Your old agreement stays in your history.
 - **Home banner:** Your Big Bucks agreement has changed. · **Read it**
 - **The new version:**
   - Title: Your Big Bucks agreement (version {n})
@@ -820,7 +834,7 @@ Shown once, the first time she opens the app after Dad switches a feature on for
 
 ### Added while building the screens (B4, new: not in Dad's reviewed draft)
 
-- **In Dad's "View as" only, on her Home until she's set up:** 👋 Let's set up your Big Bucks with Dad. (before she signs) · 👋 Let's finish setting up your Big Bucks. (after). She never sees these: she's on her welcome screens.
+- **In Dad's "View as" only, on her Home until she's set up:** 👋 Let's set up your Big Bucks with Mom or Dad. (before she signs) · 👋 Let's finish setting up your Big Bucks. (after). She never sees these: she's on her welcome screens.
 - **The tour's cards:** a count above each title, for example "2 / 5".
 - **After she signs, once Dad has signed too:** ✍️ Dad has signed it too.
 - **The first decision, after choosing a GIC or a fund:** the same "You made your first money decision. Nice thinking!" and "You're all set. Welcome to Big Bucks!", with **Go to Buy / Sell** instead of Go to Home (she makes the move there).
@@ -1002,21 +1016,26 @@ The last line is added only when "Make it yours" is on for her.
 - **Basic Home:** Total worth (very large) · Your money: 🐷 Savings · 🔒 GICs · 📈 Stock funds, each with its amount · Recent activity (3 lines) and See all.
 - **Basic Graphs:** Total worth, Mix, Money in, and What if? (when on).
 
-### What will it buy? (detailed only)
+### Will my money buy as much next year? (detailed only)
 
-- **The toggle (in Total worth):** 💡 What will it buy?
-- **Savings:** In a year, at today's {savings rate}% savings rate, your {savings} would grow to about {in a year}. Prices usually go up too, about {inflation}% a year right now, so it would buy about what {buys like} buys today. **?** Inflation
+Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_total.sql`). Every line it adds starts with 🛒 (💡 stays for Buy / Sell tips). Rates are written as everywhere else: 1.0%, never 1%.
+
+- **The switch (in Total worth):** 🛒 Will my money buy as much next year? with a tag: **Show** when off, **Hide** when on (the tag is hidden from screen readers, which hear the pressed state instead). Until Nov 2026 it read "💡 What will it buy?".
+- **While it's on, under the switch:** The 🛒 lines on your cards show what your money could buy later on. Tap again to hide them. (Dad, 2026-11-27: "could buy later on", since a GIC line gives its maturity date, not next year.)
+- **Savings:** 🛒 In a year, at today's {savings rate} savings rate, your {savings} would grow to about {in a year}. Prices usually go up too, about {inflation} a year right now, so it would buy about what {buys like} buys today. **?** Inflation
   - {in a year} is worked out like the real interest, monthly with each month rounded up (since 2026-10-26), at the regular savings rate (never a special), so it agrees with the Interest rate **?** to the cent.
-  - **The Inflation ?** (Dad, 2026-10-26): the glossary words, then: At {inflation} a year, something that costs $100 now costs {amount} next year. · Your {savings} in savings would need to grow to {need} to buy the same things. (Not shown with nothing saved.)
-- **Each GIC:** When it matures on {date} (with the **?** for "Matures"), it pays {at maturity}. With prices going up meanwhile, that buys about what {buys like} buys today.
+  - **The Inflation ?** (Dad, 2026-10-26): the glossary words, then: At {inflation} a year, something that costs $100 now costs {amount} next year. · Your {savings} in savings would need to grow to {need} to buy the same things. (Not shown with nothing saved.) · At {savings rate}, your savings grow to about {in a year}, about {gap} behind prices. (Dad, 2026-11-08; with a rate above inflation: about {gap} ahead of prices; equal: keeping up with prices; at 0%: your savings stay at {savings}, …). Example: At 1.0%, your savings grow to about $75.95, about 67¢ behind prices. {in a year} is the savings line's figure; {gap} is worked out by the database.
+- **Each GIC:** 🛒 When it matures on {date} (with the **?** for "Matures"), it pays {at maturity}. With prices going up meanwhile, that buys about what {buys like} buys today.
 - **Her funds, one card** (Dad, 2026-11-03; it replaced a line per fund that repeated the same sentence):
-  - Funds don't have a set rate. They go up and down. Over the past year:
+  - 🛒 Funds don't have a set rate. They go up and down. Over the past year:
   - one line per fund she owns: {fund}: up {x.x}% / down {x.x}% / no change / not a full year of prices yet
   - then one closing line that says only what's true, comparing each fund with prices at the same one-decimal figures she sees:
     - all ahead: All 3 grew more than prices did (about {inflation}%). (Both … for two; It … for one.)
     - otherwise, in this order, only the parts that apply: The {funds} grew more than prices did (about {inflation}%). · The {funds} grew about as much as prices did (about {inflation}%). · The {funds} grew less than prices did (about {inflation}%), so it buys / they buy a little less than a year ago. · The {funds} went down, so it buys / they buy less than a year ago.
   - Example (Nov 3, 2026): Dow Jones fund (DIA): up 8.7% · Nasdaq-100 fund (QQQ): up 8.9% · TSX fund (XIC): up 17.4% · All 3 grew more than prices did (about 2.0%).
-- **Under her total** (Dad, 2026-11-03: the whole thought, never half of one): Prices usually go up a little each year (about {inflation}% right now), so the same money buys a bit less later. That's normal. It's one reason people use GICs and funds too.
+- **Under her total** (Dad, 2026-11-14, her own figures; the whole thought, never half of one): 🛒 Prices go up about {inflation} a year, so if it didn't grow at all, next year your {total} would buy about what {real} buys today. Growing your money is how you keep up. That's why GICs and funds matter.
+  - {total} is her Total worth; {real} = {total} ÷ (1 + inflation), rounded to the nearest cent, worked out by the database. Example: $95.18 at 2.0% → $93.31.
+  - With nothing at all yet ($0.00), the general note instead: Prices usually go up a little each year (about {inflation} right now), so the same money buys a bit less later. That's normal. It's one reason people use GICs and funds too.
 - **? Inflation:** the existing glossary entry (since stage 1): Prices slowly going up over time. If things cost 2% more next year, your money needs to grow at least 2% just to buy the same stuff.
 
 ### What if? (Graphs)
@@ -1078,6 +1097,17 @@ The last line is added only when "Make it yours" is on for her.
 - **Dad's log:** Fixed the {fund} close for {date}: {old} → {new}. 1 trade corrected; 1 dividend corrected; 1 left as it was: no change (in her favour).
 - **Refusals:** That's the close already stored, and it's already final. · Say where the right close comes from, so the fix explains itself. · The {fund} close for {date} is confirmed at 9:00 pm Alberta time, so wait until then to fix it.
 
+
+### Record a market closure (Dad's screen; from the Dashboard, Stage 12 block 1 item 6)
+
+- **Link** (under the alerts, below "A stored close looks wrong? Fix a close"): A market was closed or closed early? Record a market closure
+- **Title:** Record a market closure
+- **Intro:** Use this only when a market didn't open, or closed early, on a day Big Bucks expected it to trade (a day of mourning, an outage). Trades waiting for that day's close move to the next close, and each girl with one is told. Holidays the exchange lists in advance are already in Big Bucks.
+- **Which day:** Market (New York · Toronto) "New York trades the Dow Jones and Nasdaq-100 funds; Toronto trades the TSX fund." · Day · What happened: Closed all day / Closed early · It closed at (Toronto time) "Toronto time, between 9:30 am and 4:00 pm. For example 1:00 pm." · Why "For example "National day of mourning" or "Systems outage". It goes in your log."
+- **What will happen** (the real action, run by the database and rolled back): before everything is chosen, "Choose the market, the day and what happened, and say why, to see what will happen." Then "These trades move to the next close:", one line per trade ({name}: {fund} buy of {amount} · {fund} sale of everything), each with "{name} will see:" and her notice word for word (§1, Fund trades). With none: "No trade is waiting for that day's close, so no girl gets a notice." (an early close: "No trade was asked for after the early close, so no girl gets a notice."). An early close also lists "These still happen at the {time} close, as usual:". Then "This will be recorded: {log line}".
+- **Button:** Yes, record it (Recording…) · **Done:** Done. {log line} It's in your log.
+- **Dad's log:** Recorded that the {New York / Toronto} Stock Exchange was closed on {date}: {why}. · Recorded that the … closed early on {date} at {time} Toronto time: {why}.
+- **Refusals** (the database's, as written): The {exchange} already doesn't trade on {date}. · There's already a close for {exchange} on {date}, so the market was open that day. · Dividends were already paid on {date}, so it can't be marked closed. · The {exchange} already has an early close on {date}. · A trade already settled at that day's usual close, so its close time can't change. · An early close is between 9:30 am and 4:00 pm, Toronto time. · That's more than a year away. · Say why the market was closed (for example "National day of mourning"). · Say why the market closed early (for example "Systems outage"). · Choose the market: New York or Toronto. · Choose the day. · Choose the time it closed (Toronto time).
 ### Alerts (Dashboard)
 
 - **A close still missing** (now from 10:00 pm, after the 9:00 and 9:30 pm tries): There's still no {fund} close for {date}. Its trades and dividends wait until it arrives; savings and GICs carry on. See RUNBOOK, "A close is missing".
