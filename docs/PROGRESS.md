@@ -157,6 +157,33 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Stage 12 block 1: done, and the freeze candidate is green (Nov 30, a few days early)
+
+**Block 1 is built, reviewed and merged into main** (merge `10a529e`; Dad's OK, Nov 30). It ships in production session 1, **Sat Dec 5** (`docs/plans/dec-5-session.md`). No money function changed.
+
+**What it delivered (all on branch `block-1`, one commit per item):**
+1. **Agreement version 2 and TSX Jan 1** (`e27f316`, `cc1fa94`): "matures", "Mom or Dad" for reading, talking and asking, cash out through savings; the test helpers sign the latest version; TSX's Jan 1, 2027 holiday confirmed.
+2. **The inflation switch, made obvious, plus the two Nov 8 nits** (`d771073`, `44d804c`): "🛒 Will my money buy as much next year?" with Show / Hide and her own Total-card figures; the hint wording; launch step 6 switches every feature on before the girls sign in.
+3. **A passed deadline shows straight away** (`c0d8406`): the greyed "⏰ Time's up for this GIC" card from the midnight after her last day to choose, and a request past its 7 days greyed out for Dad (Approve and Decline). The database already refused a late choice and a late approval; it doesn't yet refuse a late Decline (Jan 2, M3).
+4. **Backups named by the Alberta date** (`e65458e`): `ops/backup-repo/scripts/backup.ts` and its test; copied into big-bucks-backups on Dec 5.
+5. **Fixed trades labelled on the Graphs tab** (`5152948`): "price fixed" or "price fixed, you kept the better price", with a **?**.
+6. **Record a market closure** (`cddcfcc`): Dashboard → "A market was closed or closed early? Record a market closure", with a preview that runs the real action and rolls it back. RUNBOOK "A close is missing" points to it.
+
+**Freeze candidate, main at `7dabe5c` (Nov 30 evening, after a fresh reset):**
+- `supabase test db`: **2,474 of 2,474**, 53 files.
+- `npm test` (Vitest): **473 of 473**, 37 files. Lint, Prettier, types and build: clean.
+- End-to-end from fresh demos, twice: **133 of 133** (16.4 min) and **133 of 133** (16.0 min). The once-flaky Approvals tablet layout test passed in both.
+- `npm run timemachine`: **PASS, 20 of 20** (the simulated year to the cent; `docs/TIMEMACHINE-REPORT.md`).
+- `npm run rollback:check`: **13 of 13**. The first try said 12 of 13 ("it is v4 answering") because local Supabase had last been started from the `bb-block-1` worktree, so its functions container served that folder and never saw v4 swapped in. Restarted from `C:\Dev\Big-Bucks`; the container then served main's files and every check passed. Setup only; the function code is identical in both folders. **Lesson:** start local Supabase from the folder whose Edge Functions are being tested.
+- **CI #138 green on `7dabe5c`.**
+- **Dec 5 dry-run list:** exactly six migrations, `20261128000000_agreement_v2` to `20261129000000_closure_preview` (production has everything up to `20261114000000`, read-only check). No Edge Function changes (nightly v5, health v6, kid-login v2, download-backup v1). GitHub token saved as expiring **Oct 13, 2027**.
+
+**ACCEPTANCE ticked during block 1 (test account, read-only checks):** a withdrawal waits 24 hours (#42, Nov 27–28); a deposit over the cap is blocked (Nov 29, $810.01 against $810.00 of room); cashing out goes through savings (Nov 29); breaking a GIC early (GIC #6, Nov 30: $0.05 given up, savings $85.18 → $95.18).
+
+**Next:** Dad's Dec 4 review and the Dec 5 session. **Block 2** (`docs/plans/block-2-plan.md`, approved Nov 30) has started on branch `block-2` (worktree `C:\Dev\bb-block-2`): S1 big market days and S2 the "Why save? Why invest?" cards, built overnight Nov 30; money items M1–M4 wait for Dec 24.
+
+**Known issues:** none new. Still on the after-launch list: say the deposit limit once; the database suite fails loudly if short; the incremental reconcile (Dad, Nov 30).
+
 ### Nov 28: how long one day's reconcile takes on production (read-only, 11:48 am)
 
 - **Why:** Jan 2 item (d) in `docs/plans/stage-12-plan.md` (one day per database call). Dad asked how close a call is to the 8-second limit today.
