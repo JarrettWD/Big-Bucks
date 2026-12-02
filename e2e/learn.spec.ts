@@ -152,22 +152,39 @@ test('"Why did you sell?" after a real sell, then in her history', async ({ page
   await page.getByRole('button', { name: 'Sell', exact: true }).click();
   await page.getByLabel('From').selectOption(`fund:${f.fund_id}`);
   await page.getByLabel('How much?').fill('10');
+  // Block 2, S4: about how many units that is, from the database, rounded down as a sale settles.
+  const [u] = await sql<{ u: string }>(
+    `select trim_scale(public.round_down_units(10.0 / fp.close))::text as u from public.fund_prices fp
+      where fp.fund_id = '${f.fund_id}' and fp.price_date <= public.app_today()
+      order by fp.price_date desc limit 1`,
+  );
+  const [w, d = ''] = u.u.split('.');
+  await expect(
+    page.getByText(
+      w === '0' && (d + '00').slice(0, 2) === '00'
+        ? 'That’s less than 0.01 units at the latest price.'
+        : `That’s about ${w}.${(d + '00').slice(0, 2)} units at the latest price.`,
+    ),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: /^Yes/ }).click();
   await expect(page.getByRole('heading', { name: 'Why did you sell? ✏️' })).toBeVisible();
   await expect(page.getByText('Mom and Dad can see this.')).toBeVisible();
+  // Block 2, S4: a reason to tap, then her own words.
+  await page.getByRole('radio', { name: 'I want the money for something' }).check();
   await page
-    .getByRole('textbox', { name: 'Why did you sell? ✏️' })
+    .getByRole('textbox', { name: 'In your own words (if you like)' })
     .fill('I wanted some money for my goal.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved. You can find it in your history.')).toBeVisible();
   const [r] = await sql<{ n: string }>(
     `select count(*)::text as n from public.sell_reflections where account_id = ${SKY}
-       and reflection = 'I wanted some money for my goal.'`,
+       and reflection = 'I wanted some money for my goal.' and reason = 'need_money'`,
   );
   expect(r.n).toBe('1');
   await page.goto('./kid/history');
   await expect(page.getByText('Why I sold: I wanted some money for my goal.')).toBeVisible();
+  await expect(page.getByText('You sold because: I want the money for something.')).toBeVisible();
 });
 
 test('basic: big numbers, fewer graphs, the simple statement; then back', async ({ page }) => {

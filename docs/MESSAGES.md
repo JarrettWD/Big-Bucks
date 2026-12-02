@@ -1072,11 +1072,21 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
 
 - **Title:** Why did you sell? ✏️
 - **Under it:** Mom and Dad can see this. You can skip this.
-- **Box:** her words, at most 300 letters, with "{n} letters left".
+- **Reasons to tap** (block 2, S4; Dad 2026-11-03), under "Tap the one that fits best:", one at most: It went up a lot, and I wanted to keep the gain · I was worried it would go down · I want the money for something · I want to try a different fund or a GIC · Something else…
+- **Box:** "In your own words (if you like)", her words, at most 300 letters, with "{n} letters left". A reason, her words, or both.
 - **Buttons:** Save · Skip
 - **Saved:** Saved. You can find it in your history.
-- **From the database:** Type why, or tap Skip. · Keep it to 300 letters or fewer. · You already said why you sold.
-- **In her history, on that sale's line:** Why I sold: {her words}
+- **From the database:** Tap a reason or type why, or tap Skip. · Tap one of the reasons, or type why. · Keep it to 300 letters or fewer. · You already said why you sold. (The app live before Jan 2 still gets "Type why, or tap Skip." for an empty box.)
+- **In her history, on that sale's line** (and Dad's View as): You sold because: {reason} ("Something else" without the dots), then Why I sold: {her words}.
+
+### Selling, the learning lines (block 2, S4; Dad 2026-11-03)
+
+All read-only, worked out by the database; settle_trades and the "sale is done" notice are unchanged.
+
+- **Under the amount, on a fund sale by amount** (`kid_sale_units`, the same round-down rule as a sale settles; shown to two decimals, rounded down): That's about {units} units at the latest price. · A tiny sale: That's less than 0.01 units at the latest price. Not shown for "Sell all of it" or when the amount sells everything.
+- **On her history line after a sale settles** (`kid_sale_results`, from her two ledger lines): You sold for {money in}. Those units cost you {their cost}, so you lost {difference}. · …so you made {difference}. · …so you broke even. Differences under a dollar in ¢ ("11¢"), whole dollars without cents. Example, request #32: "You sold for $10.00. Those units cost you $10.11, so you lost 11¢."
+- **When the price fell and a dollar sale sold everything** (from settle_trades' ledger note), above that line: The price fell before the close, so your {amount asked} needed more units than you had. You sold all of them, and {money in} went into your savings.
+- **A sale whose close was later fixed** shows neither line (its Graphs label explains the fix).
 
 ### Statements
 

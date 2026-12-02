@@ -14,6 +14,7 @@ import { supabase } from '../../lib/supabase';
 import { useKid } from '../KidShell';
 import { kidRpc, useKidView } from '../kidView';
 import { TEXT as LEARN } from '../learn/learnText';
+import { becauseLine, priceFellLine, soldForLine, type SaleResult } from '../learn/sellText';
 import '../learn/Learn.css';
 import { useQuestions, type Question } from '../useQuestions';
 import { Avatar } from '../../components/Avatar';
@@ -45,21 +46,44 @@ export function ActivityList({
 }) {
   const { view, summary } = useKid();
   const own = useQuestions(shared ? null : view);
-  // Stage 11: why she sold, on each sale line (her own words, when she wrote any).
-  const [why, setWhy] = useState<Map<number, string>>(new Map());
+  // Stage 11: why she sold, on each sale line (the reason she tapped and her own words, when
+  // she gave any; block 2, S4 added the reason).
+  const [why, setWhy] = useState<Map<number, { text: string | null; reason: string | null }>>(
+    new Map(),
+  );
   const reflections = Boolean(summary.features.reflection);
   useEffect(() => {
     if (!reflections) return;
     let live = true;
-    void kidRpc<{ request_id: number; text: string }[]>(view, 'kid_reflections', {
-      p_account_id: view.accountId,
-    }).then(({ data }) => {
-      if (live && data) setWhy(new Map(data.map((x) => [x.request_id, x.text])));
+    void kidRpc<{ request_id: number; text: string | null; reason?: string | null }[]>(
+      view,
+      'kid_reflections',
+      { p_account_id: view.accountId },
+    ).then(({ data }) => {
+      if (live && data)
+        setWhy(
+          new Map(data.map((x) => [x.request_id, { text: x.text, reason: x.reason ?? null }])),
+        );
     });
     return () => {
       live = false;
     };
   }, [view, reflections]);
+  // Block 2, S4: what each settled sale got against what its units cost.
+  const [sales, setSales] = useState<Map<number, SaleResult>>(new Map());
+  const hasSale = rows.some((r) => r.kind === 'fund_sell');
+  useEffect(() => {
+    if (!hasSale) return;
+    let live = true;
+    void kidRpc<SaleResult[]>(view, 'kid_sale_results', { p_account_id: view.accountId }).then(
+      ({ data }) => {
+        if (live && data) setSales(new Map(data.map((x) => [x.request_id, x])));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [view, hasSale]);
   const { questions, reload } = shared ?? own;
   const [open, setOpen] = useState<string | null>(null);
   const id = useId();
@@ -87,11 +111,10 @@ export function ActivityList({
               <span className="activity__text">
                 <span className="activity__title">{line.title}</span>
                 {line.detail && <span className="activity__detail">{line.detail}</span>}
-                {r.request_id !== null && why.get(r.request_id) && (
-                  <span className="activity__detail why">
-                    {LEARN.whyISold} {why.get(r.request_id)}
-                  </span>
+                {r.kind === 'fund_sell' && r.request_id !== null && (
+                  <SaleLines sale={sales.get(r.request_id)} />
                 )}
+                {r.request_id !== null && <WhyLines why={why.get(r.request_id)} />}
                 <span className="activity__date">{formatDate(line.day, thisYear)}</span>
               </span>
               {line.amount && <span className="activity__amount">{line.amount}</span>}
@@ -287,5 +310,34 @@ function AskDad(p: {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Block 2, S4: "You sold for $10.00. Those units cost you $10.11, so you lost 11¢." */
+function SaleLines({ sale }: { sale: SaleResult | undefined }) {
+  if (!sale) return null;
+  const fell = priceFellLine(sale);
+  const sold = soldForLine(sale);
+  return (
+    <>
+      {fell && <span className="activity__detail">{fell}</span>}
+      {sold && <span className="activity__detail">{sold}</span>}
+    </>
+  );
+}
+
+/** Why she sold: the reason she tapped, then her own words. */
+function WhyLines({ why }: { why: { text: string | null; reason: string | null } | undefined }) {
+  if (!why) return null;
+  const because = becauseLine(why.reason);
+  return (
+    <>
+      {because && <span className="activity__detail why">{because}</span>}
+      {why.text && (
+        <span className="activity__detail why">
+          {LEARN.whyISold} {why.text}
+        </span>
+      )}
+    </>
   );
 }
