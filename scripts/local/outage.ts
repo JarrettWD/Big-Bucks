@@ -216,6 +216,7 @@ async function main(): Promise<void> {
           problems: unknown;
         };
         growth.push({ day, ms: Math.round(performance.now() - s) });
+        console.log(`  one day's reconcile on ${day}: ${growth.at(-1)!.ms} ms`);
         if (v.status !== 'ok')
           throw new Error(
             `reconcile(${day}) found a problem: ${JSON.stringify(v.problems).slice(0, 600)}`,
@@ -246,8 +247,23 @@ async function main(): Promise<void> {
         body: JSON.stringify({ mode: 'nightly' }),
       });
       const body = (await r.json()) as Record<string, unknown>;
-      if (r.status !== 200)
-        throw new Error(`nightly replied ${r.status}: ${JSON.stringify(body).slice(0, 400)}`);
+      if (r.status !== 200) {
+        check(
+          false,
+          `nightly call ${n + 1} replied ${r.status}: ${JSON.stringify(body).slice(0, 300)}`,
+        );
+        // How long one outage day's reconcile really takes, with no time limit (as postgres).
+        const [{ d }] = await db.q<{ d: string }>(
+          `select (coalesce(max(run_for_date), $1::date) + 1)::text as d from public.job_runs where job = 'reconcile'`,
+          [HISTORY_TO],
+        );
+        const s = performance.now();
+        await db.q('select public.reconcile($1)', [d]);
+        const ms = Math.round(performance.now() - s);
+        growth.push({ day: `${d} (outage, no limit)`, ms });
+        console.log(`  one outage day's reconcile (${d}), with no time limit: ${ms} ms`);
+        break;
+      }
       runs.push(body);
       if (body.done === true) break;
     }
@@ -330,7 +346,8 @@ async function main(): Promise<void> {
   } finally {
     await db.setClock('');
     await db.close();
-    if (!keep) execSync('npx supabase db reset', { stdio: 'ignore' });
+    // Kept after a failure, to look at.
+    if (!keep && failures.length === 0) execSync('npx supabase db reset', { stdio: 'ignore' });
   }
   if (failures.length) process.exit(1);
 }

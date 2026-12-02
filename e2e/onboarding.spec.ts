@@ -381,8 +381,9 @@ test('once both have signed and her first deposit is in, the app is hers: a GIC 
   const on = await one<{ d: string }>(`select public.fmt_date(public.app_today()) as d`);
   const line = page.locator('#agreement .activity__row');
   await expect(line).toHaveText(
-    new RegExp(`^Your Big Bucks agreement · signed ${on.d}, Dad signed ${on.d}`),
+    new RegExp(`Your Big Bucks agreement · signed ${on.d}, Dad signed ${on.d}`),
   );
+  await expect(line).not.toContainText('(version');
   await line.click();
   await expect(page.locator('#agreement .agree__rule')).toHaveCount(15);
 });

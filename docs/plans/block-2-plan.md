@@ -78,6 +78,28 @@ Each item below still gets Dad's OK on this plan, its tests first for any money 
 
 **Rollback:** redeploy nightly v5 (its sha256 is recorded on Jan 2 morning). No migration is involved.
 
+### Found by the outage test, Dec 1–2 (stopped here for Dad's decision)
+
+**One day per call is built and works for the money jobs, but one day's reconcile alone passes the 8-second limit after about 10 months of history.** `npm run outage`, 3 made-up kids (about 800 ledger lines and 2,200 daily interest rows over 2 years), one day's reconcile timed as history grew (local; production measured about the same speed on Nov 28):
+
+| History | One day's reconcile |
+|---|---|
+| 3 months | 0.6 s |
+| 6 months | 2.7 s |
+| 9 months | 6.5 s |
+| 12 months | 11.2 s |
+| 18 months | 24.9 s |
+| 24 months | 43.2 s (an outage day: 47.7 s) |
+
+- **What failed:** the catch-up's first reconcile call ("canceling statement due to statement timeout"). Everything else in the outage test passed: every money job ran once a day, March's interest posted on Apr 1, the quarter's dividends posted, nothing posted twice.
+- **Why:** `reconcile_account_core` re-checks every posting in her whole history every day (every trade against its close, every interest posting, every dividend's unit-days), and its time grows faster than the history does. Splitting into days can't help once a single day is over the limit.
+- **What it means on production:** the girls start Jan 9. With them and the test kid, a single night's reconcile would pass 8 seconds in roughly 9–11 months (late 2027), sooner with busier accounts. From then on the nightly check fails every night: the money jobs still run first and post correctly, but the safety check goes blind and the alerts never clear. The 4-second warning (built) would fire a couple of months before.
+- **Dad decides (options, all money path, each with Moose's review, known-answer tests and the time machine):**
+  1. **The incremental reconcile, before launch** (the after-launch item, moved up): re-check each posting once, when it's new since the last clean day; keep the cheap whole-account identities (balances against the ledger, totals) every day. Time stays flat. Biggest change; probably 2–3 sessions.
+  2. **Run the check from pg_cron in the database** instead of through the Edge Function: pg_cron runs as `postgres`, with no 8-second limit. Small change (a scheduled job, plus how its result reaches the health check), but the check still slows every year (48 s a night at 2 years, minutes later).
+  3. **Both:** 2 now, as a safety margin for launch; 1 after launch, well before it matters.
+- **Recommendation:** 3. Option 2 is small enough for Jan 2 and removes the cliff; option 1 then fixes the growth properly without launch pressure.
+
 ## M2. The maturity notice says "matured"
 
 - **What she sees:** "Your 3-month GIC **finished** and earned $0.15, so you now have $20.15. …" becomes "Your 3-month GIC **matured** and earned …", with a **?** on "matured" as on her other screens. Only future notices change; Nov 15's stays as it is. The first one she'll see on production is GIC #2 on Jan 10.
