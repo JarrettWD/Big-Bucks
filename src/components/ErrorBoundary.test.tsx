@@ -3,6 +3,10 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+
+const rpc = vi.fn(async () => ({ data: true, error: null }));
+vi.mock('../lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...(a as [])) } }));
+
 import { ScreenBoundary } from './ErrorBoundary';
 import { BOUNDARY_TEXT, isParentPath } from './errorText';
 
@@ -11,6 +15,21 @@ function Broken(): never {
 }
 
 describe('the app-wide safety net', () => {
+  it('records which screen it happened on, once, and never the error (block 2, S3)', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    rpc.mockClear();
+    render(
+      <MemoryRouter initialEntries={['/kid/graphs']}>
+        <ScreenBoundary>
+          <Broken />
+        </ScreenBoundary>
+      </MemoryRouter>,
+    );
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('record_screen_error', { p_screen: '/kid/graphs' });
+    expect(JSON.stringify(rpc.mock.calls)).not.toContain('Not a whole number');
+    quiet.mockRestore();
+  });
   it('shows a friendly message and a way back when a screen throws', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(

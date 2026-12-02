@@ -316,3 +316,14 @@
   display: inline-flex;
   gap: 0.25rem;
 }
+
+/* Recent alerts (block 2, S3): the last 24 hours, under the open alerts. */
+.dash__recent {
+  margin-top: 0.75rem;
+}
+.dash__recent-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}

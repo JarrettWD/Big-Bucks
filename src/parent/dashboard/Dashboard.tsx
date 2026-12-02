@@ -18,6 +18,7 @@ import {
 } from './dashboardText';
 import { AgreementsNeedYou, AgreementsWaitingCard } from '../approvals/Agreements';
 import { KidAvatar, KidBadges, useParentLooks } from '../kidLook';
+import RecentAlerts from './RecentAlerts';
 import './Dashboard.css';
 
 async function fetchDashboard(): Promise<{ data: Dash | null; error: string | null }> {
@@ -160,6 +161,7 @@ export default function Dashboard() {
               />
             </details>
           )}
+          <RecentAlerts />
           <p className="dash__muted">
             <Link className="dash__btn dash__btn--quiet" to="/parent/fix-close">
               {TEXT.fixCloseAny}

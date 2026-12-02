@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import { LocalDb } from '../scripts/timemachine/db.ts';
 import { formatCents } from '../src/lib/money.ts';
 import { parentSignIn } from './helpers';
+import { layoutProblems, SIZES } from './layoutCheck';
 
 async function rows<T = Record<string, string>>(sql: string): Promise<T[]> {
   const db = await LocalDb.connect();
@@ -80,5 +81,50 @@ test('GICs coming due, and whether each girl has read each notice', async ({ pag
   for (const n of notices) {
     const item = read.locator('li', { hasText: n.title }).first();
     await expect(item).toContainText(n.read ? /Robin: Read / : /Robin: Not read yet/);
+  }
+});
+
+// Block 2, S3: recent alerts. An alert raised and resolved within seconds, and the safety net
+// firing on Robin's Graphs tab, both show in the last 24 hours' summary and its details.
+test('recent alerts: one that cleared quickly, and the safety net firing, still show', async ({
+  page,
+}) => {
+  const db = await LocalDb.connect();
+  try {
+    await db.q(
+      `insert into public.alerts (kind, message, resolved_at)
+       values ('missing_price', 'Recent alerts test: a close that arrived 28 seconds later.',
+               public.app_now() + interval '28 seconds')`,
+    );
+    const [robin] = await db.q<{ user_id: string }>(
+      `select user_id::text from public.profiles where username = 'demo_robin'`,
+    );
+    const r = await db.call(
+      { role: 'authenticated', sub: robin.user_id, aal: 'aal1' },
+      `select public.record_screen_error('/kid/graphs?g=funds')`,
+    );
+    expect(r).toEqual({ ok: true, value: true });
+  } finally {
+    await db.close();
+  }
+
+  await parentSignIn(page);
+  const alerts = page.getByRole('region', { name: 'Alerts' });
+  await expect(alerts.getByText(/alerts? in the last 24 hours, /)).toBeVisible();
+  await expect(alerts.getByText(/^“Something went wrong on this screen” showed /)).toBeVisible();
+  await alerts.getByText('See them').click();
+  const item = alerts.locator('li', {
+    hasText: 'Recent alerts test: a close that arrived 28 seconds later.',
+  });
+  await expect(item).toContainText(/Raised .* · resolved /);
+  await expect(alerts.locator('li', { hasText: 'Robin · /kid/graphs · ' })).toBeVisible();
+
+  for (const size of SIZES.filter((s) =>
+    ['small-phone', 'tablet-portrait', 'desktop'].includes(s.name),
+  )) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await alerts.scrollIntoViewIfNeeded();
+    expect(await layoutProblems(page), `layout problems at ${size.name}`).toEqual([]);
+    await alerts.screenshot({ path: `test-results/layout/recent-alerts-${size.name}.png` });
   }
 });
