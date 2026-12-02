@@ -244,12 +244,12 @@ export function decisionChoices(state: OnboardingState): { choices: Choice[]; no
   };
 }
 
-/** Her history's line for a signed agreement (MESSAGES §11). */
-export function agreementLine(a: SignedAgreement): string {
-  const name =
-    a.version === 1
-      ? 'Your Big Bucks agreement'
-      : `Your Big Bucks agreement (version ${a.version})`;
+/** Her history's line for a signed agreement (MESSAGES §11). "(version N)" only on a re-sign,
+ * never on her first agreement, whatever its number (block 2, N1). */
+export function agreementLine(a: SignedAgreement, first: boolean): string {
+  const name = first
+    ? 'Your Big Bucks agreement'
+    : `Your Big Bucks agreement (version ${a.version})`;
   return a.dad_signed_on
     ? `${name} · signed ${a.signed_on}, Dad signed ${a.dad_signed_on}`
     : `${name} · signed ${a.signed_on}, waiting for Dad to sign`;

@@ -131,21 +131,39 @@ describe('onboarding wording (stage 8 B4)', () => {
   });
   it('names a signed agreement in her history', () => {
     expect(
-      agreementLine({
-        version: 1,
-        copy: state({}).agreement,
-        signed_on: 'Oct 5',
-        dad_signed_on: 'Oct 5',
-      }),
+      agreementLine(
+        {
+          version: 1,
+          copy: state({}).agreement,
+          signed_on: 'Oct 5',
+          dad_signed_on: 'Oct 5',
+        },
+        true,
+      ),
     ).toBe('Your Big Bucks agreement · signed Oct 5, Dad signed Oct 5');
     expect(
-      agreementLine({
-        version: 2,
-        copy: state({}).agreement,
-        signed_on: 'Nov 2',
-        dad_signed_on: null,
-      }),
+      agreementLine(
+        {
+          version: 2,
+          copy: state({}).agreement,
+          signed_on: 'Nov 2',
+          dad_signed_on: null,
+        },
+        false,
+      ),
     ).toBe('Your Big Bucks agreement (version 2) · signed Nov 2, waiting for Dad to sign');
+    // Block 2, N1: her first agreement has no version, whatever its number.
+    expect(
+      agreementLine(
+        {
+          version: 2,
+          copy: state({}).agreement,
+          signed_on: 'Jan 9',
+          dad_signed_on: 'Jan 9',
+        },
+        true,
+      ),
+    ).toBe('Your Big Bucks agreement · signed Jan 9, Dad signed Jan 9');
   });
 });
 

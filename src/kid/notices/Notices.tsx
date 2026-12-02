@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Explain } from '../../components/Glossary';
 import { formatDate } from '../../lib/format';
 import { useKid } from '../KidShell';
 import { kidMarkRead, kidRpc } from '../kidView';
@@ -104,7 +105,18 @@ export default function Notices() {
                   <strong className="notice__title">{n.title}</strong>
                   {n.is_new && <span className="notice__new">New</span>}
                 </span>
-                {n.body && <span className="notice__body">{n.body}</span>}
+                {n.body && (
+                  <span className="notice__body">
+                    {n.body}
+                    {/* Block 2, M2: "matured" gets its ? in the maturity notice. */}
+                    {n.type === 'gic_maturity' && n.body.includes('matured') && (
+                      <>
+                        {' '}
+                        <Explain term="Matures" />
+                      </>
+                    )}
+                  </span>
+                )}
                 <span className="notice__date">{formatDate(n.on_day, year)}</span>
                 {n.type === 'question' && (
                   <Link className="notice__link" to={`${view.base}/history#questions`}>

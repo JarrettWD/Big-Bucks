@@ -86,7 +86,10 @@ test("Dad's View as Wren shows her welcome read-only", async ({ page }) => {
   await page.goto(`./parent/view/${id}`);
   await expect(page.getByText("Let's set up your Big Bucks with Mom or Dad.")).toBeVisible();
   await page.goto(`./parent/view/${id}/welcome?step=agreement`);
-  await expect(page.getByRole('heading', { name: 'Your Big Bucks agreement' })).toBeVisible();
+  // Block 2, N1: her first agreement is version 2, and its title has no version.
+  await expect(
+    page.getByRole('heading', { name: 'Your Big Bucks agreement', exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign my agreement' })).toBeDisabled();
   expect(await footprint()).toBe(before);
 });
@@ -378,7 +381,7 @@ test('once both have signed and her first deposit is in, the app is hers: a GIC 
   const on = await one<{ d: string }>(`select public.fmt_date(public.app_today()) as d`);
   const line = page.locator('#agreement .activity__row');
   await expect(line).toHaveText(
-    new RegExp(`Your Big Bucks agreement \\(version 2\\) · signed ${on.d}, Dad signed ${on.d}`),
+    new RegExp(`^Your Big Bucks agreement · signed ${on.d}, Dad signed ${on.d}`),
   );
   await line.click();
   await expect(page.locator('#agreement .agree__rule')).toHaveCount(15);

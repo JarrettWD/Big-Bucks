@@ -219,7 +219,7 @@ select is((select distinct choose_by from public.gic_positions where account_id 
   'the screens show her last day to choose: Nov 15');
 select is((select body from public.notifications where dedupe_key = 'gic_matured:'
              || (select min(id) from public.gic_holdings where account_id = tests.acct('kid_g'))),
-  'Your 1-month GIC finished and earned $0.21, so you now have $100.21. Choose what happens next by Nov 15: renew it, pick a new term, or move it to savings. Until you choose, it earns the savings rate.',
+  'Your 1-month GIC matured and earned $0.21, so you now have $100.21. Choose what happens next by Nov 15: renew it, pick a new term, or move it to savings. Until you choose, it earns the savings rate.',
   'her notice gives the stretched date');
 select is((select amount_cents from public.transactions
             where posting_key = 'gic_interest:' || (select min(id) from public.gic_holdings where account_id = tests.acct('kid_g'))),

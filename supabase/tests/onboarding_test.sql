@@ -133,7 +133,7 @@ select is((select r ->> 'glossary' from jsonb_array_elements(public.agreement_re
 -- 3b. Version 2 is Dad's reviewed wording (2026-11-27), word for word -----------------------------
 
 select is(public.agreement_render(2, tests.acct('kid_a')) - 'rules',
-  '{"version": 2, "title": "Your Big Bucks agreement (version 2)",
+  '{"version": 2, "title": "Your Big Bucks agreement",
     "intro": "These are the house rules. Read them with Mom or Dad, and ask about anything that doesn''t make sense. When you agree, you sign, and then Dad signs too. A copy stays in your history.",
     "promises": "Dad keeps your cash safe, answers your requests, and fixes any mistake openly, with a note, rounding in your favour.",
     "sign_line": "I''ve read these rules with Mom or Dad, and I agree.", "name": "Kid A"}'::jsonb,
@@ -179,13 +179,13 @@ select is(public.onboarding_state(tests.acct('kid_a')) -> 'agreement', public.ag
   'the agreement she reads is version 2 with today''s numbers');
 create temporary table fp as select tests.footprint() as f;
 select is(tests.err('select public.request_deposit(1000)'),
-  'Before you can put money in, sign your Big Bucks agreement with Dad.',
+  'Before you can put money in, sign your Big Bucks agreement with Mom or Dad.',
   'a deposit before she signs is refused');
 select is(public.move_preview('deposit', 1000) ->> 'problem',
-  'Before you can put money in, sign your Big Bucks agreement with Dad.',
+  'Before you can put money in, sign your Big Bucks agreement with Mom or Dad.',
   'Buy / Sell''s preview says so too');
 select is(tests.footprint(), (select f from fp), 'nothing was asked for or held');
-select is(tests.err('select public.finish_onboarding()'), 'Sign your Big Bucks agreement with Dad first.',
+select is(tests.err('select public.finish_onboarding()'), 'Sign your Big Bucks agreement with Mom or Dad first.',
   'onboarding can''t finish before she signs');
 select tests.as_kid('kid_b');
 select is(public.onboarding_state(tests.acct('kid_b')) -> 'steps', '["welcome", "tour", "wish", "agreement", "decision"]'::jsonb,
@@ -391,7 +391,7 @@ select isnt(public.sign_agreement(3), null, 'she signs version 3');
 select is((select jsonb_agg(jsonb_build_object('version', a -> 'version', 'title', a -> 'copy' -> 'title', 'dad', a -> 'dad_signed_on'))
              from jsonb_array_elements(public.my_agreements(tests.acct('kid_a'))) a),
   '[{"version": 3, "title": "Your Big Bucks agreement (version 3)", "dad": null},
-    {"version": 2, "title": "Your Big Bucks agreement (version 2)", "dad": "Oct 5"}]'::jsonb,
+    {"version": 2, "title": "Your Big Bucks agreement", "dad": "Oct 5"}]'::jsonb,
   'both stay in her history, newest first; Dad hasn''t signed version 3 yet');
 select tests.as_parent();
 select is(public.agreement_preview(tests.acct('kid_a'), 3) ->> 'summary', 'Signed Kid A''s Big Bucks agreement (version 3).',

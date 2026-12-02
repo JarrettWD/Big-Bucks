@@ -52,7 +52,7 @@ Each notice has a title and a body.
 
 - **GIC matured**
   - Title: Your GIC is ready!
-  - Body: Your {term} GIC finished and earned {interest}, so you now have {total}. Choose what happens next by {last day to choose}: renew it, pick a new term, or move it to savings. Until you choose, it earns the savings rate. (Still "finished": this notice is written by the nightly maturity job, a money function, so it waits for Dad's decision.)
+  - Body (block 2, M2: "matured" from Jan 2, 2027; earlier notices keep "finished"; in the bell, "matured" has the **?** for Matures): Your {term} GIC matured and earned {interest}, so you now have {total}. Choose what happens next by {last day to choose}: renew it, pick a new term, or move it to savings. Until you choose, it earns the savings rate. (Still "finished": this notice is written by the nightly maturity job, a money function, so it waits for Dad's decision.)
 - **No choice in her 7 days** (her last day to choose is later if the nightly run was late: pre-launch audit)
   - Title: Your GIC money is in savings
   - Body: You didn't choose by {last day to choose}, so your {amount} moved to savings, where it's safe and still earning interest.
@@ -171,7 +171,7 @@ Shown when she tries something the house rules don't allow. Nothing happens, and
 
 - Only a kid's account can do this.
 - **The agreement isn't fully signed** (pre-launch audit, 2026-10-08; withdrawals, fund trades, buying or breaking a GIC, finishing onboarding):
-  - Not signed yet: Sign your Big Bucks agreement with Dad first. (These refusals become "with Mom or Dad" in block 2, Jan 2: they sit in `require_agreement`, which guards money moves, so they don't change before the freeze. Onboarding's own step refusal already says "Sign your Big Bucks agreement with Mom or Dad first.")
+  - Not signed yet: Sign your Big Bucks agreement with Mom or Dad first. (Block 2, M4, from Jan 2; until then "with Dad". Onboarding's own step refusal already said "with Mom or Dad".)
   - A new version (only new deposits wait; everything else keeps working under the version they both signed: Dad, 2026-10-08):
     - She hasn't signed it yet: Dad changed the house rules. Read your new agreement and sign it with Dad. New deposits wait until you have both signed.
     - She has, Dad hasn't yet: You signed the new agreement! New deposits wait until Dad signs it too.
@@ -184,7 +184,7 @@ Shown when she tries something the house rules don't allow. Nothing happens, and
 
 ### Deposits
 
-- **Before she has signed her agreement** (stage 8 B4): Before you can put money in, sign your Big Bucks agreement with Dad.
+- **Before she has signed her agreement** (stage 8 B4; block 2, M4 from Jan 2): Before you can put money in, sign your Big Bucks agreement with Mom or Dad.
 
 - The smallest deposit is $5.00.
 - That's over your deposit limit. You can put in up to {room left} more.
@@ -523,6 +523,7 @@ Each line ends with "· asked {date}". With nothing waiting: Nothing waiting rig
   - Asked to put in {amount} · This request ran out of time. It will be cancelled tonight.
   - The run expires requests once each evening, so one that runs out after tonight's run says **tomorrow evening** instead of tonight (the database says which: `cancels_tonight`).
   - **Dad's Approvals** (parent only), Approve and Decline greyed out: Ran out of time on {date and time}. It will be cancelled tonight, and the {amount} she had on hold goes back to her then. (A deposit: Ran out of time on {date and time}. It will be cancelled tonight.) The same "tomorrow evening" rule. Until Nov 2026: "This has expired. Tonight's run releases it, and she's told why."
+  - **The database refuses a late Decline** (block 2, M3, from Jan 2), as it already refused a late Approve, with the same words: This request ran out of time on {date and time} (after {n} days), so it has expired. She can make a new one. The request stays waiting and its hold stays on until the evening run expires it.
 - Buying {fund}: {amount} · Waiting for today's 3:00 pm close (Nov 9) · asked Nov 6
 - Selling {fund}: {amount} or all of it · the same waiting line (see §7, History lines)
 
@@ -741,7 +742,7 @@ One card at a time, and every card is part of onboarding (there is no skip). **B
 
 This is **version 2** (Dad, 2026-11-27; `20261128000000_agreement_v2.sql`), the one the girls sign at launch. "Mom or Dad" wherever it's about reading, talking or asking; "Dad" only where it's something only his parent sign-in can do. Version 1 stays in the database exactly as signed: its intro and sign line said "with Dad" ("When you both agree, you each sign."), rule 2 ended at "grow past {cap}.", rule 8 said "When a GIC finishes", and rule 14 said "tell Dad."
 
-- **Title:** Your Big Bucks agreement (version 2)
+- **Title:** Your Big Bucks agreement (block 2, N1: "(version N)" only when she re-signs a changed agreement, never on her first one, so the girls' first agreement at launch has no version in its title)
 - **Intro:** These are the house rules. Read them with Mom or Dad, and ask about anything that doesn't make sense. When you agree, you sign, and then Dad signs too. A copy stays in your history.
 - **The rules:**
   1. 💵 **The money is real.** Dad keeps the cash, and Big Bucks keeps track of every cent he owes you.
@@ -771,7 +772,7 @@ This is **version 2** (Dad, 2026-11-27; `20261128000000_agreement_v2.sql`), the 
   - Title: Your agreement is signed!
   - Body: Dad signed it too. You can read it any time in your history.
 - **History line:** Your Big Bucks agreement · signed {her date}, Dad signed {Dad's date}
-  - From the second version on: Your Big Bucks agreement (version {n}) · signed {her date}, Dad signed {Dad's date}
+  - A re-signed agreement (block 2, N1: not her first, whatever its number): Your Big Bucks agreement (version {n}) · signed {her date}, Dad signed {Dad's date}. Dad's own lines (Approvals, his log) keep the version number.
   - Opened, it shows the rules exactly as they were when she signed, numbers included, with both dates. Under them: Numbers like your deposit cap can change after you sign. When one does, you get a notice in the bell.
 
 ### When the house rules change (a new version to sign)
