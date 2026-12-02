@@ -228,3 +228,31 @@ export function fakeSnapshot(symbol: string, close: Close): Close {
   const v = (toMicros(close.close) * (10000n + bp)) / 10000n;
   return { date: close.date, close: fromMicros(v) };
 }
+
+// Block 2, M1 (Dad, 2026-11-28 and 11-30): the catch-up does ONE day per database call. Each call
+// runs under the database's 8-second statement limit (the API's login role, `authenticator`;
+// service_role sets none of its own), and one day's reconcile grows with history, so a call of
+// several days could pass it and never move on. The nightly keeps calling until the work is done
+// or its time is up, and the next timer run carries on. Every call is timed: past SLOW_CALL_MS
+// (half the limit) the database raises a "nightly_slow" alert, which the morning health check
+// reports, years before anything could fail.
+export const STEP_DAYS = 1;
+export const SLOW_CALL_MS = 4000;
+
+/** Calls `call` until it says there's no more, or `outOfTime()`; times each call. */
+export async function inSteps<T extends { more?: unknown }>(
+  call: () => Promise<T>,
+  outOfTime: () => boolean,
+  now: () => number = Date.now,
+): Promise<{ last: T; calls: number; slowestMs: number }> {
+  let last: T;
+  let calls = 0;
+  let slowestMs = 0;
+  do {
+    const started = now();
+    last = await call();
+    slowestMs = Math.max(slowestMs, now() - started);
+    calls++;
+  } while (last.more === true && !outOfTime());
+  return { last, calls, slowestMs };
+}

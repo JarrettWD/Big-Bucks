@@ -502,19 +502,19 @@ async function main(): Promise<void> {
 
     const missed = (d: Day) => d >= MISSED.from && d <= MISSED.to;
 
-    // run_daily in bounded steps (5 days a call), as the nightly function calls it since the
-    // price fix; the last call's answer, and how many calls it took.
+    // run_daily in bounded steps (ONE day a call since block 2, M1; 5 since the price fix), as
+    // the nightly function calls it; the last call's answer, and how many calls it took.
     let boundedCalls = 0;
     let longestCatchUp = 0;
     const runDaily = async (day: Day) => {
       let res: { status: string; completed_through: string | null; more: boolean };
       let n = 0;
       do {
-        const r = await db.call(SERVER, 'select public.run_daily($1, 5)', [day]);
-        if (!r.ok) throw new Error(`run_daily(${day}, 5) failed: ${r.error}`);
+        const r = await db.call(SERVER, 'select public.run_daily($1, 1)', [day]);
+        if (!r.ok) throw new Error(`run_daily(${day}, 1) failed: ${r.error}`);
         res = r.value as typeof res;
         n++;
-        if (n > 100) throw new Error(`run_daily(${day}, 5) never finished`);
+        if (n > 100) throw new Error(`run_daily(${day}, 1) never finished`);
       } while (res.more);
       boundedCalls += n;
       longestCatchUp = Math.max(longestCatchUp, n);
@@ -794,7 +794,7 @@ async function main(): Promise<void> {
     record(
       'Catch-up runs in bounded steps (the price fix)',
       longestCatchUp > 1,
-      `${boundedCalls} run_daily calls of at most 5 days; the longest catch-up took ${longestCatchUp} calls; ${mismatchRuns} provider checks, no mismatch`,
+      `${boundedCalls} run_daily calls of one day each; the longest catch-up took ${longestCatchUp} calls; ${mismatchRuns} provider checks, no mismatch`,
     );
     record(
       'Missed week and late close caught up',

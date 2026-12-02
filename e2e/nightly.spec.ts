@@ -67,8 +67,8 @@ test('a wrong key gets nothing', async () => {
 });
 
 // The price fix, 2b (Dad, 2026-11-06): the timer off for 38 days or more, then one evening.
-// Each call does its jobs and checks a few days at a time (each database call stays far inside
-// production's 8-second limit) and keeps calling within its own time; the next call carries on.
+// Each database call does one day (block 2, M1; it was 5), so each stays far inside production's
+// 8-second limit, and the function keeps calling within its own time; the next call carries on.
 test('a long gap (38+ days) catches up in bounded steps, each day once', async () => {
   test.setTimeout(600_000);
   await withDb(async (db) => {
@@ -93,9 +93,15 @@ test('a long gap (38+ days) catches up in bounded steps, each day once', async (
       }
       const last = runs.at(-1)!;
       expect(last.done, JSON.stringify(last).slice(0, 800)).toBe(true);
-      // Bounded: at most 5 days per database call, so a gap this long took several calls.
+      // Block 2, M1: one day per database call, so the jobs took one call per day of the gap;
+      // every call is timed, and none came near the 4-second warning.
       const calls = runs.reduce((n, r) => n + ((r.jobs as { calls: number }).calls ?? 0), 0);
-      expect(calls).toBeGreaterThanOrEqual(Math.ceil(gap / 5));
+      expect(calls).toBeGreaterThanOrEqual(gap);
+      for (const r of runs) {
+        expect(typeof r.slowest_call_ms).toBe('number');
+        expect(r.slowest_call_ms as number).toBeLessThanOrEqual(4000);
+        expect(r.timing).toBe('ok');
+      }
       for (const r of runs)
         expect(
           (r.reconciled as { days_with_problems: number | null }).days_with_problems ?? 0,
@@ -719,9 +725,9 @@ test('a passed deadline shows straight away; the run then acts on it', async ({ 
       [sky.username],
     );
     const SKY = { role: 'authenticated' as const, sub: me.user_id, aal: 'aal1' as const };
-    // Every evening's run from one day to another, one day at a time, as on production. (One
-    // call checks up to 5 days, and late in the suite that can pass the 8-second database
-    // limit: reported to Dad, Nov 27.)
+    // Every evening's run from one day to another, one day at a time, as on production. (Each
+    // database call now does one day: block 2, M1. Before, one call checked up to 5 days, and
+    // late in the suite that could pass the 8-second database limit: reported to Dad, Nov 27.)
     const evenings = async (from: string, to: string) => {
       const days = await db.q<{ d: string }>(
         `select g::date::text as d from generate_series($1::date, $2::date, interval '1 day') g`,

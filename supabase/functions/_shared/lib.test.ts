@@ -9,6 +9,9 @@ import {
   parseDaily,
   priceSource,
   fakeSnapshot,
+  inSteps,
+  SLOW_CALL_MS,
+  STEP_DAYS,
   parseSplits,
   parseWeekly,
   providerSymbol,
@@ -231,5 +234,53 @@ describe('the price source and its test switches', () => {
       date: '2027-03-08',
       close: '50.200000',
     });
+  });
+});
+
+// Block 2, M1 (Dad, 2026-11-28 and 11-30): every database call of the catch-up does ONE day, so
+// each stays far under the 8-second statement limit however much history there is; the function
+// keeps calling until the work is done or its time is up, and times every call.
+describe('the catch-up, one day per call (block 2, M1)', () => {
+  it('is one day a call, and warns past 4 seconds', () => {
+    expect(STEP_DAYS).toBe(1);
+    expect(SLOW_CALL_MS).toBe(4000);
+  });
+  it('a gap of 4 days makes 4 calls, in order, and reports the slowest', async () => {
+    let clock = 0;
+    const days = ['2028-04-01', '2028-04-02', '2028-04-03', '2028-04-04'];
+    const took = [300, 1200, 450, 800];
+    const done: string[] = [];
+    const r = await inSteps(
+      async () => {
+        const i = done.length;
+        clock += took[i];
+        done.push(days[i]);
+        return { more: done.length < days.length, through: days[i] };
+      },
+      () => false,
+      () => clock,
+    );
+    expect(done).toEqual(days);
+    expect(r.calls).toBe(4);
+    expect(r.last).toEqual({ more: false, through: '2028-04-04' });
+    expect(r.slowestMs).toBe(1200);
+  });
+  it('stops when its time is up, with "more" still set, so the next run carries on', async () => {
+    let n = 0;
+    const r = await inSteps(
+      async () => ({ more: true, n: ++n }),
+      () => n >= 3,
+      () => 0,
+    );
+    expect(r.calls).toBe(3);
+    expect(r.last.more).toBe(true);
+  });
+  it('one call when there is nothing to catch up', async () => {
+    const r = await inSteps(
+      async () => ({ more: false }),
+      () => false,
+      () => 0,
+    );
+    expect(r.calls).toBe(1);
   });
 });

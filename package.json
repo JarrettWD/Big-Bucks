@@ -17,6 +17,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "timemachine": "node scripts/timemachine/run.ts",
+    "outage": "node scripts/local/outage.ts",
     "demo": "node scripts/local/demo.ts",
     "demo:code": "node scripts/local/demo-code.ts",
     "jobs:local": "node scripts/local/jobs.ts",
