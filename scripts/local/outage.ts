@@ -27,7 +27,11 @@ import { generateCloses } from '../timemachine/prices.ts';
 import { connectLocal } from './local.ts';
 
 const HISTORY_FROM: Day = '2026-03-23';
-const HISTORY_TO: Day = '2028-03-20';
+// `-- --until=YYYY-MM-DD --history-only --keep` builds a shorter history and stops there, for
+// profiling one day's reconcile (Dad, 2026-12-02). The outage then isn't run.
+const UNTIL = process.argv.find((a) => a.startsWith('--until='))?.slice('--until='.length);
+const HISTORY_TO: Day = UNTIL ?? '2028-03-20';
+const HISTORY_ONLY = process.argv.includes('--history-only');
 const OUTAGE_TO: Day = '2028-04-04'; // Apr 1 (interest), Apr 3 (Q2 dividends): both inside
 const LIMIT_MS = 4000;
 const URL = 'http://127.0.0.1:44321/functions/v1/nightly';
@@ -236,6 +240,13 @@ async function main(): Promise<void> {
               (select count(*) from public.interest_accruals)::text as acc,
               (select count(distinct run_for_date) from public.job_runs)::text as days`,
     );
+
+    if (HISTORY_ONLY) {
+      console.log(
+        `History built: ${HISTORY_FROM} to ${HISTORY_TO}, ${size.tx} ledger lines, ${size.acc} daily interest rows, in ${builtMin.toFixed(1)} min. Kept for profiling.`,
+      );
+      return;
+    }
 
     // The outage, then the nightly as the timer calls it ------------------------------------------
     await db.setClock(at(OUTAGE_TO, '21:30'));
