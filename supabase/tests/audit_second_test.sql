@@ -112,7 +112,7 @@ values (3, 'Version 3', '[{"icon": "🧪", "title": "New", "text": "A new rule."
 
 select tests.as_kid('kid_v');
 select is(tests.err('select public.request_deposit(1000)'),
-  'Dad changed the house rules. Read your new agreement and sign it with Dad. New deposits wait until you have both signed.',
+  'Dad changed the house rules. Read your new agreement and sign it with Mom or Dad. New deposits wait until you have both signed.',
   'a new version: new deposits wait until she signs it');
 select lives_ok('select public.request_withdrawal(500)', '...but a withdrawal still works under version 2');
 select lives_ok($$select public.request_trade('dow', 'buy', 1000)$$, '...and a fund trade');

@@ -55,13 +55,14 @@ select is(tests.err('select public.buy_gic(1000, 3)'),
   'Sign your Big Bucks agreement with Mom or Dad first.', 'as she sees it, buying a GIC');
 reset role;
 select is(tests.err($$select public.require_agreement('00000000-0000-0000-0000-0000000000b2', 'deposit')$$),
-  'Dad changed the house rules. Read your new agreement and sign it with Dad. New deposits wait until you have both signed.',
-  'the other refusals are unchanged (Dad''s decision, Nov 30: only these two)');
-select is(md5(replace(replace(
+  'Dad changed the house rules. Read your new agreement and sign it with Mom or Dad. New deposits wait until you have both signed.',
+  'the house-rules refusal says "sign it with Mom or Dad" too (Dad, 2026-12-02); "Dad changed the house rules" stays');
+select is(md5(replace(replace(replace(
   (select prosrc from pg_proc where proname = 'require_agreement'),
+  'Read your new agreement and sign it with Mom or Dad.', 'Read your new agreement and sign it with Dad.'),
   'sign your Big Bucks agreement with Mom or Dad.', 'sign your Big Bucks agreement with Dad.'),
   'Sign your Big Bucks agreement with Mom or Dad first.', 'Sign your Big Bucks agreement with Dad first.')),
-  'af1b7ce2451713b57974e11c726fe600', 'require_agreement: only the two refusals changed');
+  'af1b7ce2451713b57974e11c726fe600', 'require_agreement: only the three refusals changed');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace
             and prosrc like '%agreement with Dad%'), 0, 'no function says "agreement with Dad" any more');
 

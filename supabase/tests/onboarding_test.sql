@@ -385,7 +385,7 @@ select is((select r ->> 'mark' || ' ' || (r ->> 'text')
              from jsonb_array_elements(public.onboarding_state(tests.acct('kid_a')) -> 'agreement' -> 'rules') r where r ->> 'icon' = '🧪'),
   'new Up to $1,250.00.', 'a new rule is marked new, with today''s numbers');
 select is(tests.err('select public.request_deposit(1000)'),
-  'Dad changed the house rules. Read your new agreement and sign it with Dad. New deposits wait until you have both signed.',
+  'Dad changed the house rules. Read your new agreement and sign it with Mom or Dad. New deposits wait until you have both signed.',
   'until she has signed version 3 (and Dad too), new deposits wait (Dad, 2026-10-08)');
 select isnt(public.sign_agreement(3), null, 'she signs version 3');
 select is((select jsonb_agg(jsonb_build_object('version', a -> 'version', 'title', a -> 'copy' -> 'title', 'dad', a -> 'dad_signed_on'))

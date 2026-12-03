@@ -173,7 +173,7 @@ Shown when she tries something the house rules don't allow. Nothing happens, and
 - **The agreement isn't fully signed** (pre-launch audit, 2026-10-08; withdrawals, fund trades, buying or breaking a GIC, finishing onboarding):
   - Not signed yet: Sign your Big Bucks agreement with Mom or Dad first. (Block 2, M4, from Jan 2; until then "with Dad". Onboarding's own step refusal already said "with Mom or Dad".)
   - A new version (only new deposits wait; everything else keeps working under the version they both signed: Dad, 2026-10-08):
-    - She hasn't signed it yet: Dad changed the house rules. Read your new agreement and sign it with Dad. New deposits wait until you have both signed.
+    - She hasn't signed it yet: Dad changed the house rules. Read your new agreement and sign it with Mom or Dad. New deposits wait until you have both signed. (Block 2, from Jan 2; until then "sign it with Dad".)
     - She has, Dad hasn't yet: You signed the new agreement! New deposits wait until Dad signs it too.
   - Her first agreement, before Dad signs, a second deposit: Your first deposit is already waiting for Dad.
   - **Her Home banner** while a new version waits: "Dad changed the house rules. Read your new agreement with Mom or Dad and sign it. New deposits wait until you have both signed. Everything else works like before." · **Read it**; after she signs: "You signed the new agreement! New deposits wait until Dad signs it too."
