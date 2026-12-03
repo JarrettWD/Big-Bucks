@@ -18,6 +18,7 @@
     "db:reset": "supabase db reset",
     "timemachine": "node scripts/timemachine/run.ts",
     "outage": "node scripts/local/outage.ts",
+    "reconcile:equivalence": "node scripts/local/reconcile-equivalence.ts",
     "demo": "node scripts/local/demo.ts",
     "demo:code": "node scripts/local/demo-code.ts",
     "jobs:local": "node scripts/local/jobs.ts",

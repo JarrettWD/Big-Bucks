@@ -194,7 +194,34 @@ The implementation would add these as permanent known-answer tests, and the time
 - **The Dec 5 list is unchanged:** main has exactly the six migrations (`20261128000000` to `20261129000000`). Block-2's nine migrations exist only on `block-2` (checked with `git ls-tree` / `git diff origin/main origin/block-2`), and nothing has been merged into main.
 - **`npm run outage` is not in CI:** ci.yml runs lint, Vitest, build, `test:db` and the time machine. The outage test is run by hand, and its failing run is recorded in `docs/OUTAGE-REPORT.md`, not in a CI job.
 
-**Dad decides:** (d) for Jan 2 as proposed, or another option. Nothing is built until then.
+**Dad's decision (2026-12-02): (d), for Jan 2, as a money item; (c) dropped.** His conditions:
+1. Change only the check paths if possible. If the dividend speed-up can't avoid the posting path, known-answer tests prove the new calculation equals the old to the cent for every dividend already posted (production's, from a local copy, and the 2-year outage history), plus edge cases: mid-quarter buys and sells, splits, a fixed close, weekend and holiday days, Apr 1.
+2. An equivalence test: old and new reconcile side by side on many seeded histories, plus one planted mistake of every kind the check detects; both must report identical problems.
+3. The old functions stay recoverable; `rollback:check` passes.
+4. Gates: `npm run outage` passes at 2 years (one day's reconcile well under 4 s), the time machine 20 of 20, the full suites, CI green.
+5. Check whether any money-posting function has the same per-line pattern, and report its timings at 1 and 2 years.
+
+**Built on block-2 (Dec 2–3), tests first** (`20261204000000_reconcile_linear.sql`):
+
+1. **Only the check paths changed.** The dividend check uses its own copy, `dividend_unit_days_check`, with the day's boundary worked out once per day. `dividend_unit_days`, which posts dividends, is byte for byte as committed (a fingerprint in `reconcile_linear_test.sql`). The daily-interest check uses running totals. Everything else in `reconcile_account_core` is word for word.
+2. **Equivalence, `npm run reconcile:equivalence`: PASS, 57 of 57** (`docs/RECONCILE-EQUIVALENCE.md`):
+   - **8 seeded histories** of about 8 months, 3 kids each, 4 of them with a "Fix a close": old and new checks identical, both clean, on 25 days × 3 accounts each.
+   - **The check's unit-days copy** equals the posting calculation for every quarter, account and fund, at the end and at each dividend's own posting time.
+   - **One planted mistake of every kind the check reports** (accrual ×5, posting ×4, negative, fund_cost, held ×2, app_figures, gic, missed ×2, duplicate, expiry, and worth along the way), on 2 histories: identical problems, and the right kind each time.
+   - **The two-year history:** identical and clean.
+   - **Edge cases** (`reconcile_linear_test.sql`): mid-quarter buys and a sale, a split inside a quarter, a close fix before and after it was posted, quarters ending on weekends and around Christmas, Apr 1 at midnight, and extra units from a day.
+3. **The old check stays recoverable:** `reconcile_account_core_previous` (owner only) is the committed body byte for byte. `supabase/rollback/reconcile_previous.sql` swaps the names back, and `reconcile_rollback_test.sql` proves it works.
+4. **Gates:**
+   - **`npm run outage` PASS at 2 years:** the slowest database call was **958 ms**; one day's reconcile went 40 ms → 985 ms over two years (it was 47.7 s).
+   - The database suite, 2,601 of 2,601.
+   - The time machine, the end-to-end suite, `rollback:check` and CI: in the report.
+5. **Money-posting functions with the same per-line pattern:** only the dividend posting (`pay_quarterly_dividends` → `dividend_unit_days`, also used by "Fix a close" for dividends). It runs once a quarter, for that quarter, so it grows about in line with history, not with its square:
+   - **dividends:** **331 ms at 1 year, 760 ms at 2 years** (9 dividends);
+   - **daily interest:** 3.7 → 5.0 ms, already worked out once per day;
+   - **monthly interest:** under 4 ms;
+   - **settlement:** under 2 ms.
+
+   It's left unchanged, as Dad preferred; at about 0.4 s a year it stays far under the limit.
 
 ## M2. The maturity notice says "matured"
 
