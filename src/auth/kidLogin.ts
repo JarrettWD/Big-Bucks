@@ -63,6 +63,11 @@ export function waitWords(until: Date, now = new Date()): string {
   return `${h} hours`;
 }
 
+/** The message while her login is taking a break (MESSAGES, "Locked"). */
+export function lockedText(until: Date, now = new Date()): string {
+  return `Too many tries in a row, so this login is taking a break. Try again in ${waitWords(until, now)}, or ask Mom or Dad for help.`;
+}
+
 /** Minutes until a lock ends, at least 1. */
 export function minutesLeft(until: Date, now = new Date()): number {
   return Math.max(1, Math.ceil((until.getTime() - now.getTime()) / 60000));

@@ -223,6 +223,11 @@ The implementation would add these as permanent known-answer tests, and the time
 
    It's left unchanged, as Dad preferred; at about 0.4 s a year it stays far under the limit.
 
+**Moose's review (relayed by Dad, 2026-12-03): M1 (d) APPROVED for Jan 2**, with three tie-offs, done on block-2:
+1. **The equivalence check runs in CI**, so the dividend check's copy can't drift from the posting function unnoticed: a new job, `reconcile-equivalence`, on every push, after the database tests. The full run (8 seeds) takes about 32 minutes, too long for every push, so CI runs `--seeds=2` (about 12 minutes locally, 43 of 43): every planted mistake (they're on seeds 1 and 2, all eleven kinds), a "Fix a close" (seed 1), and the copy against the posting calculation for every quarter, account and fund of both. The full 8 seeds and `--two-years` stay a local run (57 of 57 on Dec 3; the 8 seeds passed again, with no failures, on the evening of Dec 3). The script now connects to the database only, with the time machine's guards, because CI starts only the database.
+2. **The renamed old check has no grants** for anon, authenticated or service_role (`{postgres=X/postgres}`, owner only). `reconcile_linear_test.sql` checked it already; `explicit_grants_test.sql` now also checks that the reconcile check, the kept old check and both unit-days functions are owner only, and it fails if a grant is planted.
+3. **The outage test's one changed expectation:** the last outage day's interest is expected to wait, as every night: `daily_interest` (`20261002110000_daily_jobs.sql`) returns "waiting: the day isn't over yet" for today, because the spec accrues the **end-of-day** balance (SPEC, Build decisions, "Interest", line 455: "every day accrues the end-of-day savings balance"). Every earlier day must have it, exactly once. No time machine or known-answer expected amount changed anywhere in block 2: the only test lines changed are wording ("finished" to "matured", "Mom or Dad", the title), counts (tables, glossary terms) and a fingerprint (the late Decline); the time machine's reference model is untouched, and its runner changed only from 5 days a call to 1.
+
 ## M2. The maturity notice says "matured"
 
 - **What she sees:** "Your 3-month GIC **finished** and earned $0.15, so you now have $20.15. …" becomes "Your 3-month GIC **matured** and earned …", with a **?** on "matured" as on her other screens. Only future notices change; Nov 15's stays as it is. The first one she'll see on production is GIC #2 on Jan 10.
@@ -232,6 +237,8 @@ The implementation would add these as permanent known-answer tests, and the time
   - every existing maturity test still passes unchanged (interest, deadline, `posting_key`);
   - MESSAGES §1 updated;
   - the time machine to the cent (nothing else changes, so its totals must match exactly).
+
+**Moose's review: M2 APPROVED (2026-12-02).**
 
 ## M3. The database refuses a late Decline
 

@@ -15,10 +15,9 @@
 
 import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import type { LocalDb } from '../timemachine/db.ts';
+import { LocalDb } from '../timemachine/db.ts';
 import { addDays, at, type Day } from '../timemachine/model/calendar.ts';
 import { buildHistory, KIDS } from './history.ts';
-import { connectLocal } from './local.ts';
 
 const arg = (name: string, d: number) =>
   Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? d);
@@ -272,11 +271,11 @@ async function plantAll(db: LocalDb, day: Day, today: Day, label: string): Promi
 
 async function fresh(): Promise<LocalDb> {
   execSync('npx supabase db reset', { stdio: 'ignore' });
-  return (await connectLocal()).db;
+  return LocalDb.connect(); // the time machine's guards: 127.0.0.1:44322 and is_local_dev = true
 }
 
 async function main(): Promise<void> {
-  (await connectLocal()).db.close(); // guards: local only
+  (await LocalDb.connect()).close(); // guards: local only (as the time machine: CI starts only the database)
   const kinds = new Set<string>();
   let totalDays = 0;
   let totalUnitCases = 0;

@@ -93,3 +93,40 @@ jobs:
           name: timemachine-report
           path: docs/TIMEMACHINE-REPORT.md
           if-no-files-found: ignore
+
+  # Block 2, M1 (d), Moose's tie-off 1 (2026-12-03): the reconcile check's own copy of the unit-days
+  # calculation must never drift from the one that posts dividends. On seeded histories, the new and
+  # the kept old reconcile give identical answers, the copy equals the posting calculation for every
+  # quarter, account and fund, and a planted mistake of every kind is reported the same by both.
+  # Two seeds, not the full eight (about 32 minutes; run that locally with `npm run reconcile:equivalence`):
+  # the planted mistakes are on seeds 1 and 2, and seed 1 has a "Fix a close".
+  # Local database only (the time machine's guards). Report: test-results/reconcile-equivalence.md.
+  reconcile-equivalence:
+    needs: test
+    # Pinned like the jobs above (Dad, 2026-10-10).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start local database (migrations + local seed)
+        run: npx supabase db start
+
+      - name: Reconcile equivalence (new check vs the kept old one, and the copy vs the posting calculation)
+        run: npm run reconcile:equivalence -- --seeds=2
+
+      - name: Upload the equivalence report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reconcile-equivalence-report
+          path: test-results/reconcile-equivalence.md
+          if-no-files-found: ignore

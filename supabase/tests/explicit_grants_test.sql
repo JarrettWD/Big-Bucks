@@ -4,7 +4,7 @@
 -- project) must give exactly production's grants. Any table added later without its grants fails
 -- here: add its grants in the migration that creates it, and its row below.
 begin;
-select plan(6);
+select plan(7);
 
 create temp table expected (obj text, grantee text, privilege text);
 insert into expected values
@@ -191,6 +191,18 @@ select set_eq($$
    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
    where n.nspname = 'public' and (a.grantee = 0 or a.grantee = 'anon'::regrole)
 $$, array['ping'], 'anon can run only ping, and PUBLIC can run nothing');
+
+-- The reconcile check and its pieces, the kept old check included (block 2, M1 (d)), are owner only:
+-- the nightly reaches them only through reconcile(), never directly.
+select is_empty($$
+  select p.oid::regprocedure::text || ' / ' || r.rolname
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   cross join pg_roles r
+   where n.nspname = 'public'
+     and p.proname in ('reconcile_account_core', 'reconcile_account_core_previous', 'dividend_unit_days', 'dividend_unit_days_check')
+     and r.rolname in ('anon', 'authenticated', 'service_role')
+     and has_function_privilege(r.oid, p.oid, 'EXECUTE')
+$$, 'the reconcile check, the kept old check and the unit-days functions are owner only');
 
 select * from finish();
 rollback;

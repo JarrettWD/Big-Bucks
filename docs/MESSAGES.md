@@ -296,7 +296,7 @@ These come from the app's screens (`src/`), not the database, so wording edits h
 - **After that (her username is remembered on the device):** Hi, {her name}! · Enter your PIN · Not you?
 - **Wrong PIN:** That PIN didn't match. Try again.
 - **Wrong PIN, 2 or 1 tries left:** That PIN didn't match. {2 more tries / 1 more try} before a break.
-- **Locked (5 wrong PINs in a row on her device, or 20 in a day from any devices):** Too many tries in a row, so this login is taking a break. Try again in {N minutes, up to 90; then N hours}, or ask Dad for help. (A lock lasts 15 minutes; a second within a day, an hour; a third, 24 hours.)
+- **Locked (5 wrong PINs in a row on her device, or 20 in a day from any devices):** Too many tries in a row, so this login is taking a break. Try again in {N minutes, up to 90; then N hours}, or ask Mom or Dad for help. ("Mom or Dad": Dad, 2026-12-03.) (A lock lasts 15 minutes; a second within a day, an hour; a third, 24 hours.)
 - **Dad reset her PIN** (she typed his code): Dad reset your PIN. Choose a new 6-digit PIN. · Your new PIN · Type your new PIN again
   - The two don't match: Those didn't match. Choose your new PIN again.
   - Her new PIN is Dad's code: Choose a new PIN that isn't Dad's code.
