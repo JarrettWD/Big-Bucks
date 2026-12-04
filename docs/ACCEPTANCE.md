@@ -16,7 +16,7 @@ Tick each box as it’s proven. Some features only run on the calendar (monthly 
 **Phase 1, live: accounts and logins**
 
 - [ ] Each girl logs in with her username and PIN
-- [ ] Five wrong PINs lock the login for 15 minutes and alert Dad
+- [x] Five wrong PINs lock the login for 15 minutes and alert Dad (2026-12-02, on production on the test kid's phone (Dad): five wrong PINs from one device at 7:58:27, 7:58:34, 7:58:40, 7:58:48 and 7:59:18 pm; the fifth set a device lock until 8:14:18 pm (15 minutes). The right PIN tried once during the lock was refused and, by design, not recorded. Signed in at 8:18:36 pm. The lockout alert (#11, quiet because it's a test account) was raised at 7:59:18 pm: "locked for 15 minutes on one device after 5 wrong PINs in a row"; Dad acknowledged it at 8:19:33 pm, logged as parent action #116. Read-only check Dec 3)
 - [x] Dad’s login requires the second factor (2026-11-24: the authenticator code at every parent sign-in since Oct 10 (Dad); every parent function starts with `require_parent()`, which refuses without the second step, and production's parent log has rows through 94, including the 23 Fix a close actions 69–91 on Nov 21; read-only, PROGRESS Nov 24, the ACCEPTANCE review)
 - [ ] Both girls completed onboarding and signed the account agreement
 
