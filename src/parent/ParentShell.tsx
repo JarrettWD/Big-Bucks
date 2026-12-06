@@ -28,40 +28,39 @@ export default function ParentShell() {
           Sign out
         </button>
       </header>
+      {/* Each label in its own span, capped in size on narrow phones so it fits even with
+          Android's large text; the Approvals count sits on its icon's corner, like her bell's
+          (Dad, 2026-12-05). */}
       <nav className="parent__tabs" aria-label="Parent">
         <NavLink to="/parent" end>
           <span className="parent__tab-icon" aria-hidden="true">
             🏠
           </span>
-          Dashboard
+          <span className="parent__tab-label">Dashboard</span>
         </NavLink>
         <NavLink
           to="/parent/approvals"
           aria-label={waiting > 0 ? `Approvals, ${waiting} waiting` : 'Approvals'}
         >
-          <span className="parent__tab-icon" aria-hidden="true">
-            ✅
+          <span
+            className={`parent__tab-icon${waiting > 0 ? ' parent__tab-icon--count' : ''}`}
+            aria-hidden="true"
+          >
+            ✅{waiting > 0 && <span className="parent__badge">{waiting}</span>}
           </span>
-          <span>
-            Approvals
-            {waiting > 0 && (
-              <span className="parent__badge" aria-hidden="true">
-                {waiting}
-              </span>
-            )}
-          </span>
+          <span className="parent__tab-label">Approvals</span>
         </NavLink>
         <NavLink to="/parent/wishlists">
           <span className="parent__tab-icon" aria-hidden="true">
             🎁
           </span>
-          Wish lists
+          <span className="parent__tab-label">Wish lists</span>
         </NavLink>
         <NavLink to="/parent/settings">
           <span className="parent__tab-icon" aria-hidden="true">
             ⚙️
           </span>
-          Settings
+          <span className="parent__tab-label">Settings</span>
         </NavLink>
       </nav>
       <main className="parent__main">

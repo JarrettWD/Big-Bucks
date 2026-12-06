@@ -88,6 +88,45 @@ export async function layoutProblems(page: Page): Promise<Problem[]> {
         .forEach((u) => overlap(t, u) && problems.push({ what: 'tabs overlap', where: '' })),
     );
 
+    // Menu labels (Dad, 2026-12-05): every word of each bottom-menu tab stays inside its own tab
+    // and on the screen, and a count badge never sits on top of a label's words. ("Dashboard"
+    // lost its D off the left edge at large text on a 360 px phone, which the checks above missed.)
+    for (const tab of document.querySelectorAll('.kid__tabs a, .parent__tabs a')) {
+      if (!visible(tab)) continue;
+      const box = tab.getBoundingClientRect();
+      const badges = [...tab.querySelectorAll('.parent__badge')].filter(visible);
+      const words: DOMRect[] = [];
+      const labelWords: DOMRect[] = []; // the words themselves, not the (aria-hidden) icon
+      const walk = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent!.trim() || badges.some((b) => b.contains(n))) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const rects = [...range.getClientRects()];
+        words.push(...rects);
+        if (!n.parentElement?.closest('[aria-hidden="true"]')) labelWords.push(...rects);
+      }
+      for (const w of words)
+        if (
+          w.left < Math.max(box.left, 0) - 1 ||
+          w.right > Math.min(box.right, vw) + 1 ||
+          w.top < box.top - 1 ||
+          w.bottom > box.bottom + 1
+        )
+          problems.push({ what: 'menu label spills out of its tab', where: label(tab) });
+      for (const b of badges) {
+        const r = b.getBoundingClientRect();
+        if (labelWords.some((w) => overlap(w, r)))
+          problems.push({ what: 'menu badge covers its label', where: label(tab) });
+        if (
+          r.left < Math.max(box.left, 0) - 1 ||
+          r.right > Math.min(box.right, vw) + 1 ||
+          r.top < box.top - 1
+        )
+          problems.push({ what: 'menu badge sticks out of its tab', where: label(tab) });
+      }
+    }
+
     // Big enough to tap. A hidden radio's target is its card (its label).
     const targets =
       '#root a, #root button, #root select, #root textarea, ' +
