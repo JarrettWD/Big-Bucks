@@ -327,3 +327,13 @@
   gap: 0.15rem;
   overflow-wrap: anywhere;
 }
+/* "See them" / "Hide" looks like something to tap: purple and underlined (Dad, 2026-12-05). */
+.dash__recent-fold summary {
+  color: var(--bb-purple);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.dash__recent-heading {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1rem;
+}

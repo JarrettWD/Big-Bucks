@@ -47,10 +47,30 @@ describe('recent alerts: the words', () => {
     expect(RECENT_TEXT.screens(recent({ screens: [s, s] }))).toBe(
       '“Something went wrong on this screen” showed 2 times in the last 24 hours.',
     );
-    expect(RECENT_TEXT.screenLine(s)).toBe('Robin · /kid/graphs · Nov 27 at 8:00 pm');
-    expect(RECENT_TEXT.screenLine({ ...s, who: null })).toBe(
-      'Your screen · /kid/graphs · Nov 27 at 8:00 pm',
+    expect(RECENT_TEXT.screenLine(s)).toBe('Robin · Graphs · Nov 27 at 8:00 pm');
+    expect(RECENT_TEXT.screenLine({ ...s, screen: '/parent/approvals', who: null })).toBe(
+      'Your screen · Approvals · Nov 27 at 8:00 pm',
     );
+  });
+  it('names each screen as the menus do (Dad, 2026-12-05)', () => {
+    const n = RECENT_TEXT.screenName;
+    expect(n('/kid')).toBe('Home');
+    expect(n('/kid/')).toBe('Home');
+    expect(n('/kid/graphs?g=funds')).toBe('Graphs');
+    expect(n('/kid/trade')).toBe('Buy / Sell');
+    expect(n('/kid/wishlist')).toBe('Wish List');
+    expect(n('/kid/gic/12')).toBe('GIC choice');
+    expect(n('/kid/look')).toBe('Make it yours');
+    expect(n('/parent')).toBe('Dashboard');
+    expect(n('/parent/wishlists')).toBe('Wish lists');
+    expect(n('/parent/fix-close')).toBe('Fix a close');
+    expect(n('/parent/record-closure')).toBe('Record a market closure');
+    expect(n('/parent/fix/4f1c')).toBe('Fix a mistake');
+    expect(n('/parent/view/4f1c/graphs')).toBe('Graphs (viewing her app)');
+    expect(n('/parent/view/4f1c')).toBe('Home (viewing her app)');
+    expect(n('/login')).toBe('Kid login');
+    // Anything new or unknown shows as it is, never blank.
+    expect(n('/kid/someday')).toBe('/kid/someday');
   });
   it('says when each was raised and resolved', () => {
     expect(RECENT_TEXT.alertLine(alert({}))).toBe(
@@ -71,6 +91,25 @@ describe('recent alerts: the card', () => {
     expect(screen.getByText('1 alert in the last 24 hours, resolved.')).toBeTruthy();
     expect(screen.getByText(RECENT_TEXT.details)).toBeTruthy();
     expect(screen.getByText('The Dow close for Nov 27 is missing.')).toBeTruthy();
+    // No screen errors, so no heading for them.
+    expect(screen.queryByText(RECENT_TEXT.screensHeading)).toBeNull();
+  });
+  it('says Hide once open, and heads the screen errors with their names', async () => {
+    const s = { screen: '/kid/graphs', who: 'Robin', is_test: false, at: 'Nov 27 at 8:00 pm' };
+    rpc.mockResolvedValue({ data: recent({ screens: [s] }), error: null });
+    render(<RecentAlerts />);
+    await act(async () => {});
+    expect(RECENT_TEXT.screensHeading).toBe('Screens that showed an error');
+    expect(screen.getByRole('heading', { name: RECENT_TEXT.screensHeading })).toBeTruthy();
+    expect(screen.getByText('Robin · Graphs · Nov 27 at 8:00 pm')).toBeTruthy();
+    const toggle = screen.getByText('See them');
+    const details = toggle.closest('details')!;
+    await act(async () => {
+      details.open = true;
+      details.dispatchEvent(new Event('toggle'));
+    });
+    expect(screen.getByText('Hide')).toBeTruthy();
+    expect(screen.queryByText('See them')).toBeNull();
   });
   it('shows nothing if it can’t load', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'no' } });

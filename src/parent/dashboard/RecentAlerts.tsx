@@ -8,6 +8,7 @@ import { RECENT_TEXT, type RecentAlerts as Recent } from './recentAlertsText';
 
 export default function RecentAlerts() {
   const [r, setR] = useState<Recent | null>(null);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     let alive = true;
     void Promise.resolve(supabase.rpc('parent_recent_alerts')).then(
@@ -28,28 +29,40 @@ export default function RecentAlerts() {
       <p className="dash__muted">{RECENT_TEXT.summary(r)}</p>
       {screens && <p className="dash__muted">{screens}</p>}
       {any && (
-        <details className="dash__fold">
-          <summary>{RECENT_TEXT.details}</summary>
-          <ul className="dash__plain dash__stack">
-            {r.alerts.map((a) => (
-              <li key={`a${a.id}`} className="dash__recent-item">
-                <span className="dash__who">
-                  {a.kid ?? RECENT_TEXT.bigBucks}
-                  {a.is_test && <span className="dash__test">{RECENT_TEXT.testTag}</span>}
-                </span>
-                <span>{a.message}</span>
-                <span className="dash__muted">{RECENT_TEXT.alertLine(a)}</span>
-              </li>
-            ))}
-            {r.screens.map((s, i) => (
-              <li key={`s${i}`} className="dash__recent-item">
-                <span>
-                  {RECENT_TEXT.screenLine(s)}
-                  {s.is_test && <span className="dash__test">{RECENT_TEXT.testTag}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <details
+          className="dash__fold dash__recent-fold"
+          onToggle={(e) => setOpen(e.currentTarget.open)}
+        >
+          <summary>{open ? RECENT_TEXT.hide : RECENT_TEXT.details}</summary>
+          {r.alerts.length > 0 && (
+            <ul className="dash__plain dash__stack">
+              {r.alerts.map((a) => (
+                <li key={`a${a.id}`} className="dash__recent-item">
+                  <span className="dash__who">
+                    {a.kid ?? RECENT_TEXT.bigBucks}
+                    {a.is_test && <span className="dash__test">{RECENT_TEXT.testTag}</span>}
+                  </span>
+                  <span>{a.message}</span>
+                  <span className="dash__muted">{RECENT_TEXT.alertLine(a)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {r.screens.length > 0 && (
+            <>
+              <h3 className="dash__recent-heading">{RECENT_TEXT.screensHeading}</h3>
+              <ul className="dash__plain dash__stack">
+                {r.screens.map((s, i) => (
+                  <li key={`s${i}`} className="dash__recent-item">
+                    <span>
+                      {RECENT_TEXT.screenLine(s)}
+                      {s.is_test && <span className="dash__test">{RECENT_TEXT.testTag}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </details>
       )}
     </div>

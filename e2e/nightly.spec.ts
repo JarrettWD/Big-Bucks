@@ -772,6 +772,16 @@ test('a passed deadline shows straight away; the run then acts on it', async ({ 
       await expect(
         page.locator('.gic__ready--over').getByRole('button', { name: 'Choose' }),
       ).toBeDisabled();
+      // Her GIC card's greyed Choose looks just like the Home card's (Dad, 2026-12-05): the
+      // purple one at half strength still looked tappable.
+      const look = (l: import('@playwright/test').Locator) =>
+        l.evaluate((e) => {
+          const c = getComputedStyle(e);
+          return { bg: c.backgroundColor, colour: c.color, opacity: c.opacity };
+        });
+      expect(
+        await look(page.locator('.gic__ready--over').getByRole('button', { name: 'Choose' })),
+      ).toEqual(await look(card.getByRole('button', { name: "Choose what's next" })));
       // An old link to the choice screen says the same, with no choices.
       await page.goto(`./kid/gic/${gicId}`);
       await expect(page.getByRole('heading', { name: "Time's up for this GIC." })).toBeVisible();

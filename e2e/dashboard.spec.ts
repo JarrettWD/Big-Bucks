@@ -112,12 +112,30 @@ test('recent alerts: one that cleared quickly, and the safety net firing, still 
   const alerts = page.getByRole('region', { name: 'Alerts' });
   await expect(alerts.getByText(/alerts? in the last 24 hours, /)).toBeVisible();
   await expect(alerts.getByText(/^“Something went wrong on this screen” showed /)).toBeVisible();
-  await alerts.getByText('See them').click();
+  // "See them" looks like a link (purple, underlined) and says "Hide" once open (Dad, 2026-12-05).
+  const toggle = alerts.locator('.dash__recent summary');
+  await expect(toggle).toHaveText(/See them/);
+  const look = await toggle.evaluate((e) => {
+    const c = getComputedStyle(e);
+    return { colour: c.color, line: c.textDecorationLine };
+  });
+  const purple = await page.evaluate(() => {
+    const p = document.createElement('span');
+    p.style.color = 'var(--bb-purple)';
+    document.body.append(p);
+    const c = getComputedStyle(p).color;
+    p.remove();
+    return c;
+  });
+  expect(look).toEqual({ colour: purple, line: 'underline' });
+  await toggle.click();
+  await expect(toggle).toHaveText(/Hide/);
+  await expect(alerts.getByRole('heading', { name: 'Screens that showed an error' })).toBeVisible();
   const item = alerts.locator('li', {
     hasText: 'Recent alerts test: a close that arrived 28 seconds later.',
   });
   await expect(item).toContainText(/Raised .* · resolved /);
-  await expect(alerts.locator('li', { hasText: 'Robin · /kid/graphs · ' })).toBeVisible();
+  await expect(alerts.locator('li', { hasText: 'Robin · Graphs · ' })).toBeVisible();
 
   for (const size of SIZES.filter((s) =>
     ['small-phone', 'tablet-portrait', 'desktop'].includes(s.name),

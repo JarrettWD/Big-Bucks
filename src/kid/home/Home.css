@@ -147,6 +147,13 @@
 .gic__ready.gic__ready--over > span {
   flex: 1 1 12rem;
 }
+/* Her GIC card's greyed-out Choose looks like the Home card's greyed "Choose what's next"
+   (Dad, 2026-12-05): purple at half strength with white text still looked tappable. Also the
+   greyed Choose Dad sees when viewing her app. */
+.gic__ready .btn:disabled {
+  background: var(--bb-gold);
+  color: var(--bb-ink);
+}
 .banner__card--celebrate .btn--gold {
   background: var(--bb-purple);
   color: var(--bb-white);
