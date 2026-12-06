@@ -157,6 +157,18 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Production session 1: block 1 is live (Sat Dec 5)
+
+Full record: `docs/runs/2026-12-05.md`.
+
+- **Shipped:** the six block-1 migrations (`20261128000000` to `20261129000000`, pushed at 1:44 pm after a dry run Dad reviewed), Pages deploy #11 from `7166090`, and the Alberta-date backup label (big-bucks-backups `0d15918`, `backup.ts` only). No Edge Function changed (nightly v5, health v6, kid-login v2, download-backup v1). Backups by hand at 1:40 pm and 2:11 pm, health check green.
+- **Phone checks (Dad):** done. The test kid signed agreement v2 and Dad countersigned; fixed-trade labels on #17, #35, #37.
+- **ACCEPTANCE ticked this week (read-only checks):** five wrong PINs lock and alert Dad (test H, Dec 2); an unanswered request expires after 7 days and releases its hold (withdrawal B, Dec 4).
+- **The evening's nightly (read-only, 7:40 pm):** every job ok, reconcile clean, no new alerts, Dec 4 interest accrued, agreement v2 current. The test kid earned "Cool in a drop" (held the Nasdaq-100 through the Nov 5 drop).
+- **Passed-deadline screenshots** (local, main's code) saved for Moose in `Documents\Big Bucks screenshots for Moose\passed deadlines\`.
+- **Known issue, for after the freeze:** five early Dow closes (Oct 12–16) are 4–6¢ off Yahoo's. No trade, dividend or note used them; only the chart line on those days. Proposed fix: "Fix a close" five times from Dec 24, Dad's review first (run notes). Nasdaq-100 (Oct 6 – Nov 6) and every TSX close match.
+- **Next:** Sun Dec 6, 7:00 am, the first backup labelled `Backup 2026-12-06`. Freeze Dec 7–23.
+
 ### Stage 12 block 1: done, and the freeze candidate is green (Nov 30, a few days early)
 
 **Block 1 is built, reviewed and merged into main** (merge `10a529e`; Dad's OK, Nov 30). It ships in production session 1, **Sat Dec 5** (`docs/plans/dec-5-session.md`). No money function changed.
