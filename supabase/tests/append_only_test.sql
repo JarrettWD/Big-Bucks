@@ -60,7 +60,7 @@ insert into append_only_tables values
   ('transactions'), ('rates'), ('settings'), ('interest_accruals'), ('fund_prices'), ('fund_splits'),
   ('parent_actions'), ('cancellations'), ('agreement_versions'), ('agreement_signatures'),
   ('whats_new_features'), ('whats_new_seen'), ('fund_price_corrections'), ('price_observations'),
-  ('screen_errors');
+  ('screen_errors'), ('trade_failures');
 
 select is(
   array(select a.t from append_only_tables a

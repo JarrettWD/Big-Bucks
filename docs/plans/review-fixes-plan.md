@@ -1,6 +1,6 @@
 # Review fixes plan: the must-fix list for Jan 2 (for Dad's review)
 
-Status: **order approved (Dec 8, Moose's answers through Dad, below).** R1 is next, tests first, and it stops for Dad's review before the money change is built. Written 2026-12-08 on `block-2`.
+Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1's database fix is built (Dec 8, results under R1).** R3 waits for Dad's review of R1. Written 2026-12-08 on `block-2`.
 
 ## Decisions (Dec 8, Moose's answers)
 
@@ -12,7 +12,17 @@ Status: **order approved (Dec 8, Moose's answers through Dad, below).** R1 is ne
 - **R4:** 15 minutes, then 1 hour at most, never 24 hours. The escalation resets after a successful sign-in. Plus the parent Unlock.
 - **R5:** hide **all** note columns, plus `changed_by` and `cancelled_by`, from kids. (Kids read their own notes, such as Dad's reasons and Fix-a-mistake notes, only through SECURITY DEFINER functions such as `my_activity`, so what she sees in the app doesn't change. The end-to-end run proves it.)
 - **Order R1 → R3 → R2 → R4 → R5 → R6:** approved.
-- **Still open:** questions 3 (part), 4, 5, 6 and 8, and one detail of R4, listed at the end.
+- **Answered later the same day (Moose, Dec 8):**
+  - **R1:** the $0 line, as recommended, with the waiting dividend retrying the stuck trade. Over a quarter-end, all funds' later trades wait; that's accepted for launch, and Fable 3.3 stays on the after-launch list.
+  - **R5:**
+    - `market_holidays.name` stays visible, and Record a market closure gets the hint "The girls can see this."
+    - `agreement_signatures.signed_by` stays visible.
+  - **R3:** the dashboard alert that evening plus the next morning's email is enough. No new path out of the database.
+  - **T1:** relabel reconcile's "posted twice" section, and add a test that the unique rule exists.
+  - **Fable's test 7:** write it now, marked "to do".
+  - **R4:** a right PIN also resets the day's count of wrong PINs.
+  - **Schedule:** built during the trip, at an easy pace.
+  - **Release gate for R1** (a money change): the known-answer tests, all 81 R1 checks, every other database test, `npm test` and the time machine 20 of 20 before it's pushed. A report before R3 starts.
 
 Source: two read-only reviews of `block-2` at `11e187c`, in Dad's "Big Bucks review" folder: `fable-review.md` (Haiku) and `fable-review-2.md` (Fable, the authoritative one). Moose merged them into six must-fix items. I checked every finding below against the code myself; file and line references are to `block-2`.
 
@@ -70,6 +80,28 @@ Suggested order: **R1 → R3 → R2 → R4 → R5 → R6.** R1 and R3 together m
    - **That fund's quarterly dividend waits while a stuck request in it is open.** Otherwise she'd be paid a dividend on units she had already sold at an earlier close. This uses the existing "waiting" path: the dividend posts late with late interest once the request is settled or cancelled. A stuck request on a quarter's last day is rare, and the alert gives Dad days to act.
 4. **Dad can cancel a stuck request:** `cancel_stuck_trade(request, reason)`. It's parent-only with MFA, logged in `parent_actions`, and refused unless the request is pending *and* recorded in `trade_failures`. It marks the request declined with his reason, which releases the hold, and tells her: "Your sale couldn't go through, so Dad cancelled it: <reason>. Nothing was taken." On the Dashboard, the alert gets a **Cancel this trade** button (Dad types the reason).
 5. **The time machine and the reference model** get a Fix a close followed by a Sell all, so zero-cost sales are compared to the cent every run.
+
+### R1 built (Dec 8): database side
+
+- **Migrations:**
+  - `20261209000000_trade_failed_kind.sql`: the new alert kind, in its own file.
+  - `20261209000100_stuck_trades.sql`:
+    - the ledger rule;
+    - `trade_failures` (parent only, append-only);
+    - `settle_trades` with one protected block per request;
+    - the dividend's wait and retry;
+    - `cancel_stuck_trade`, plus its entry in the parent log's allowed actions;
+    - the pre-launch reset clears `trade_failures`.
+- **Results:**
+  - The R1 checks: 83 of 83. That's the 81 written first, all of which ran today: 35 failed, the rest passed. Plus 2 reconcile checks added with the fix, one per $0-cost file.
+  - Every database test: 66 files, 2,686 checks, all passing.
+  - `npm test`: 501 of 501.
+  - The time machine: 20 of 20 (161 s).
+- **Guard tests updated for the new table and action:** `explicit_grants_test`, `schema_test`, `append_only_test`, `rls_test` (one new check: a kid can't see stuck-trade records, even her own), `parent_approvals_test` and `stage5_backups_test` (the reset now clears 20 tables).
+- **A small tightening:** a request waiting for a missing close now also holds back her later requests in the same fund, so her trades in a fund always settle in order.
+- **Not done yet, still part of R1:**
+  - The Dashboard's **Cancel this trade** button. The database function is built and tested, but there's no button on any screen yet.
+  - The time machine's Fix-a-close + Sell-all scenario. The time machine has no Fix-a-close step today, so this means teaching its reference model how a fix works. It fits with R2, which changes Fix a close.
 
 ### R1 decision for Dad: a $0 line, or leave the line out? (Dec 8)
 

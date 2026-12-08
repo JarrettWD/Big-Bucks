@@ -16,7 +16,7 @@
 --   Mar 14: she sells all 0.25 units at $60.00: 0.25 × $60.00 = $15.00 = 1500¢ into savings; the fund
 --           line carries 0¢ of cost and −0.25 units; she's left with 0 units and 0¢ of cost.
 begin;
-select plan(21);
+select plan(22);
 
 create schema tests;
 -- Closes here use the market-close rule; the 9:00 pm rule is tested in price_confirm_test.sql.
@@ -196,6 +196,13 @@ select is(tests.units(tests.acct('kid_zero'), 'tsx'), 0::numeric, 'she has no un
 select is(tests.cost(tests.acct('kid_zero'), 'tsx'), 0::bigint, '...and no cost left');
 select ok(exists (select 1 from public.notifications n where n.account_id = tests.acct('kid_zero')
                    and n.title like '%sale is done'), 'she''s told her sale is done');
+
+select is((select coalesce(jsonb_agg(x), '[]'::jsonb)
+             from jsonb_array_elements(public.reconcile_account(tests.acct('kid_zero'), date '2028-03-15',
+                                                                date '2028-02-28', date '2028-02-28')) x
+            where x ->> 'code' in ('posting', 'worth', 'app_figures', 'fund_cost', 'negative')
+              and x ->> 'message' <> 'A deposit line doesn''t match an approved request.'),
+  '[]'::jsonb, 'reconcile finds nothing wrong after the $0-cost sale (its starting deposit goes straight in)');
 
 select * from finish();
 rollback;
