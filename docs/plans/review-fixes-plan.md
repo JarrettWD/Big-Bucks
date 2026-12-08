@@ -71,7 +71,25 @@ Suggested order: **R1 → R3 → R2 → R4 → R5 → R6.** R1 and R3 together m
 4. **Dad can cancel a stuck request:** `cancel_stuck_trade(request, reason)`. It's parent-only with MFA, logged in `parent_actions`, and refused unless the request is pending *and* recorded in `trade_failures`. It marks the request declined with his reason, which releases the hold, and tells her: "Your sale couldn't go through, so Dad cancelled it: <reason>. Nothing was taken." On the Dashboard, the alert gets a **Cancel this trade** button (Dad types the reason).
 5. **The time machine and the reference model** get a Fix a close followed by a Sell all, so zero-cost sales are compared to the cent every run.
 
-**Files:** two new migrations (the alert kind must be added in its own file before it can be used), `supabase/tests/zero_cost_sale_test.sql`, `src/parent/dashboard` (the button), `scripts/timemachine/`, `explicit_grants_test.sql`.
+### R1 decision for Dad: a $0 line, or leave the line out? (Dec 8)
+
+**Recommendation: the $0 line, allowed only in exactly one shape.** That shape is a `transfer_out` on the fund side (`stock`), with units leaving (`units < 0`), belonging to a trade (`request_id` set) under that trade's own fund key (`posting_key = 'trade:<request>:fund'`). Every other $0 line stays refused, with tests for each.
+
+Why not leave the line out:
+- **That line is where the units leave.** A sale's fund-side line carries both the units going out and their cost. Leave it out and the units never leave her holding. She'd still "own" them after being paid for them, could sell them again, and would be paid twice.
+- **To leave it out safely, the units would need another kind of line.** Every reader would have to learn it: her balance, units, average cost, statements, gains, dividend unit-days, reconcile, the backup and the time machine's model.
+- **The $0 line needs no reader to change.** Every reader already sums amounts and units. I checked every place that tests for an amount below or not equal to zero, and none looks at a sale's fund line.
+- **Her money is the same either way.** Proceeds come from the savings-side line (units × close, rounded up), not from the cost line.
+
+The rule can't be written "units still move" alone. The trade key is what stops a $0 line from being used anywhere else, for example as a quiet way to remove units outside a trade.
+
+**Found while writing the tests: a waiting dividend must retry the stuck trade.**
+- The nightly chain does each day's fund work in order and stays on the first day that isn't done.
+- If the dividend day waits for a stuck trade, the chain stays on that day, so no later settle run ever happens to give the stuck trade another try. It would wait forever.
+- So while a dividend waits, it first retries settling that day's due trades (a stuck one included, still in order). Once the trade settles or Dad cancels it, the dividend posts that same run, late, with late interest.
+- **The cost:** in the rare case of a trade stuck over a quarter-end, all funds' later trades wait until it's resolved, not just that fund's. The chain's "fund work is blocked" flag is shared by the three funds (Fable 3.3, on the after-launch list). Everywhere else, one stuck trade blocks only her later trades in the same fund.
+
+**Files:** two new migrations (the alert kind must be added in its own file before it can be used), `supabase/tests/zero_cost_sale_test.sql`, `supabase/tests/zero_cost_crumb_test.sql`, `supabase/tests/stuck_trade_test.sql`, `src/parent/dashboard` (the button), `scripts/timemachine/`, `explicit_grants_test.sql`.
 
 ---
 
