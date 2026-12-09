@@ -54,7 +54,8 @@ try {
   await createParent(admin, parent);
   writeFileSync(
     '.e2e-logins.local',
-    JSON.stringify({ lockoutKid: kid, resetKid, apiKid, unlockKid, newParent: parent }, null, 2) + '\n',
+    JSON.stringify({ lockoutKid: kid, resetKid, apiKid, unlockKid, newParent: parent }, null, 2) +
+      '\n',
   );
   console.log('End-to-end logins ready.');
 } finally {
