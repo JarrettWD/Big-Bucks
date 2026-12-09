@@ -72,7 +72,9 @@ test('Dad cancels a stuck trade from the Dashboard', async ({ page }) => {
 
   await yes.click();
   await expect(page.getByText(/Done\. Robin’s trade is cancelled\. Recorded: /)).toBeVisible();
-  await expect(alerts.locator('li.dash__alert', { hasText: `request #${planted.id}` })).toHaveCount(0);
+  await expect(alerts.locator('li.dash__alert', { hasText: `request #${planted.id}` })).toHaveCount(
+    0,
+  );
 
   // As the database has it.
   const [after] = await withDb((db) =>
