@@ -1,6 +1,6 @@
 # Review fixes plan: the must-fix list for Jan 2 (for Dad's review)
 
-Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 (with the Dashboard's Cancel button), R3 and R4 are built (Dec 8; results under each).** R5 next; R2 waits for Dad. Written 2026-12-08 on `block-2`.
+Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 (with the Dashboard's Cancel button), R3, R4 and R5 are built (Dec 8; results under each).** R2 and R6 wait for Dad. Written 2026-12-08 on `block-2`.
 
 ## Decisions (Dec 8, Moose's answers)
 
@@ -259,6 +259,24 @@ The rule can't be written "units still move" alone. The trade key is what stops 
 `fund_price_corrections.note` (Fix a close's "where the right close comes from") is already parent-only.
 
 **The fix, once Dad decides:** one migration with column-level grants, tests in `rls_test.sql` that a kid's direct read of each hidden column is refused while the parent's screens still work, and SPEC's "Build decisions" records which notes are kid-visible and why.
+
+### R5 built (Dec 8)
+
+- **Migration** `20261209000500_hidden_columns.sql`: on six tables, signed-in callers' table-level SELECT becomes a column list without these nine columns:
+  - `settings.note`, `settings.changed_by`
+  - `rates.note`, `rates.created_by`
+  - `cancellations.note`, `cancellations.cancelled_by`
+  - `requests.parent_note`
+  - `questions.parent_reply`
+  - `transactions.note`
+
+  `market_holidays.name` and `agreement_signatures.signed_by` stay visible (Moose). `service_role` and `backup_reader` keep every column. Parents use the same signed-in role, but Dad's screens read through parent functions, so nothing changes for him.
+- **Record a market closure** now says "The girls can see this." under "Why".
+- **Tests first:**
+  - `hidden_columns_test.sql`, 19 checks, its own file rather than `rls_test.sql`. On the code before the fix, 10 failed: the 9 columns, plus the exact-grants check.
+  - A Vitest check for the hint, which failed first.
+- **Also updated:** `explicit_grants_test` (the six table-level rows for `authenticated` are now column lists, checked in the new file) and SPEC's Build decisions.
+- **Results:** database 2,750 of 2,750, `npm test` 502 of 502, end-to-end 137 of 137. The end-to-end run proves nothing the girls or Dad see in the app changed. No time machine: R5 moves no money.
 
 ---
 

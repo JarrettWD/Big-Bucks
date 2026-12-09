@@ -203,3 +203,14 @@ describe('Record a market closure: the screen', () => {
     expect(box.value).toBe(words);
   });
 });
+
+describe('Record a market closure: who can see the reason', () => {
+  it('says the girls can see it (R5: market_holidays.name stays readable to them)', () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    show();
+    const help = document.getElementById(
+      screen.getByLabelText(TEXT.note).getAttribute('aria-describedby') ?? '',
+    );
+    expect(help?.textContent).toContain('The girls can see this.');
+  });
+});

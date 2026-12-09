@@ -46,7 +46,8 @@ export const TEXT = {
   time: 'It closed at (Toronto time)',
   timeHelp: 'Toronto time, between 9:30 am and 4:00 pm. For example 1:00 pm.',
   note: 'Why',
-  noteHelp: 'For example "National day of mourning" or "Systems outage". It goes in your log.',
+  noteHelp:
+    'For example "National day of mourning" or "Systems outage". It goes in your log. The girls can see this.',
   changes: 'What will happen',
   waiting: 'Choose the market, the day and what happened, and say why, to see what will happen.',
   checking: 'Checking…',

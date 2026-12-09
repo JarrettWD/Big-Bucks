@@ -32,7 +32,7 @@ insert into expected values
   ('badges', 'backup_reader', 'SELECT'),
   ('badges', 'service_role', 'SELECT'),
   ('badges_id_seq', 'backup_reader', 'SELECT'),
-  ('cancellations', 'authenticated', 'SELECT'),
+  -- ('cancellations', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('cancellations', 'backup_reader', 'SELECT'),
   ('cancellations', 'service_role', 'SELECT'),
   ('cancellations_id_seq', 'backup_reader', 'SELECT'),
@@ -110,15 +110,15 @@ insert into expected values
   ('profiles', 'authenticated', 'SELECT'),
   ('profiles', 'backup_reader', 'SELECT'),
   ('profiles', 'service_role', 'SELECT'),
-  ('questions', 'authenticated', 'SELECT'),
+  -- ('questions', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('questions', 'backup_reader', 'SELECT'),
   ('questions', 'service_role', 'SELECT'),
   ('questions_id_seq', 'backup_reader', 'SELECT'),
-  ('rates', 'authenticated', 'SELECT'),
+  -- ('rates', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('rates', 'backup_reader', 'SELECT'),
   ('rates', 'service_role', 'SELECT'),
   ('rates_id_seq', 'backup_reader', 'SELECT'),
-  ('requests', 'authenticated', 'SELECT'),
+  -- ('requests', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('requests', 'backup_reader', 'SELECT'),
   ('requests', 'service_role', 'SELECT'),
   ('requests_id_seq', 'backup_reader', 'SELECT'),
@@ -129,7 +129,7 @@ insert into expected values
   ('sell_reflections', 'authenticated', 'SELECT'),
   ('sell_reflections', 'backup_reader', 'SELECT'),
   ('sell_reflections', 'service_role', 'SELECT'),
-  ('settings', 'authenticated', 'SELECT'),
+  -- ('settings', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('settings', 'backup_reader', 'SELECT'),
   ('settings', 'service_role', 'SELECT'),
   ('settings_id_seq', 'backup_reader', 'SELECT'),
@@ -137,7 +137,7 @@ insert into expected values
   ('trade_failures', 'backup_reader', 'SELECT'),
   ('trade_failures', 'service_role', 'SELECT'),
   ('trade_failures_id_seq', 'backup_reader', 'SELECT'),
-  ('transactions', 'authenticated', 'SELECT'),
+  -- ('transactions', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('transactions', 'backup_reader', 'SELECT'),
   ('transactions', 'service_role', 'SELECT'),
   ('transactions_id_seq', 'backup_reader', 'SELECT'),

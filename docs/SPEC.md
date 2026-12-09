@@ -641,3 +641,14 @@ These tables and fields add to the Data model section:
 - **A failed check** is one `badge_check_failed` alert on Dad's Dashboard (quiet for test accounts), settled by the next good check. It never turns the health check red (Dad's F), because it is never money.
 - **Notices:** in-app only (type `badge`), wording in MESSAGES §13.
 - **"View as"** reads her look and badges through `parent_view` (`kid_look`, `kid_badges`), exactly as she reads them, and changes nothing. Dad's Dashboard shows each kid's avatar and badges; Approvals shows her avatar on her questions.
+
+### Review fixes (Moose's merged list, decided 2026-12-08; `docs/plans/review-fixes-plan.md`)
+
+- **Which notes a kid can read directly (R5).** Row-level security hides rows, not columns, so these columns are hidden from signed-in callers with column grants: `settings.note`, `settings.changed_by`, `rates.note`, `rates.created_by`, `cancellations.note`, `cancellations.cancelled_by`, `requests.parent_note`, `questions.parent_reply` and `transactions.note`.
+  - She still reads her own notes, such as Dad's reasons, his replies and Fix-a-mistake notes, through the functions that show them (`my_activity` and the rest), which run with the owner's rights. Kid-facing notes about rates and settings are copied into her notices. So nothing she sees in the app changes.
+  - **Kept visible:**
+    - `market_holidays.name`: exchange holidays' names share it, and Record a market closure says "The girls can see this."
+    - `agreement_signatures.signed_by`.
+  - The app reads none of these tables directly, and a column added to them later stays hidden from signed-in callers until a migration grants it (`hidden_columns_test.sql`).
+- **Lockouts and Unlock (R4)** are in the kid-login paragraph above.
+- **Stuck trades (R1), and an alert the same evening when a nightly job fails (R3):** see the plan, sections R1 and R3.
