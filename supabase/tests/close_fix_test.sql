@@ -14,7 +14,7 @@
 -- anything the local demo or end-to-end runs store) include the
 -- three real trades on production (#35, #17, #37), rebuilt here with their own closes.
 begin;
-select plan(60);
+select plan(61);
 
 create schema tests;
 create function tests.clock(p_at text) returns void language sql as $$
@@ -295,8 +295,20 @@ select is(tests.recon('h'), '[]'::jsonb, 'reconcile: the dividend paid before th
 
 -- 8. Nothing twice, and the books still add up --------------------------------------------------------
 
-select is((select count(*)::int from (select posting_key from public.transactions where posting_key is not null
-            group by posting_key having count(*) > 1) x), 0, 'no posting key twice');
+-- R6, T1: "no posting key twice" counted duplicates the unique rule makes impossible, so it couldn't fail.
+-- These two can: the rule exists, and a second line with a key already used is refused.
+select ok(exists (select 1 from pg_constraint c
+                   where c.conrelid = 'public.transactions'::regclass and c.contype = 'u'
+                     and c.conkey = array[(select attnum from pg_attribute
+                                            where attrelid = 'public.transactions'::regclass
+                                              and attname = 'posting_key')]::smallint[]),
+  'transactions has a unique rule on posting_key alone');
+select throws_ok(
+  format($q$insert into public.transactions (account_id, vehicle, type, amount_cents, posting_key, effective_at, note)
+            values (%L, 'savings', 'correction', 1, %L, public.app_now(), 'test')$q$,
+         (select acct from k where name = 'h'),
+         'fix:close:tsx:2027-12-01:' || (select req from t where name = 'h') || ':dividends'),
+  '23505', null, 'a second line with a posting key already used is refused');
 select is((select count(*)::int from public.fund_price_corrections where price_date between '2027-12-01' and '2028-03-13'), 9,
   'every fix is recorded with its old and new close');
 

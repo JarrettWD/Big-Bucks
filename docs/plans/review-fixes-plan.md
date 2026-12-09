@@ -1,6 +1,6 @@
 # Review fixes plan: the must-fix list for Jan 2 (for Dad's review)
 
-Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 (with the Dashboard's Cancel button), R3, R4 and R5 are built (Dec 8; results under each).** R2 and R6 wait for Dad. Written 2026-12-08 on `block-2`.
+Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 (with the Dashboard's Cancel button), R3, R4 and R5 are built (Dec 8), and R6 (Dec 9); results under each.** Moose approved R3–R5 (Dec 9). R2's detailed plan is `docs/plans/r2-build-plan.md`, waiting for Dad and Moose. Written 2026-12-08 on `block-2`.
 
 ## Decisions (Dec 8, Moose's answers)
 
@@ -307,6 +307,34 @@ The rule can't be written "units still move" alone. The trade key is what stops 
 | 6. 60 wrong PINs, then Unlock | R4 test 1 |
 | 7. Reconcile reports a missed dividend | **question 6:** its fix (Fable 3.4) is on the after-launch list |
 | 8. Replace the tests that can't fail | T1 above |
+
+### R6 built (Dec 9)
+
+Tests only, plus kid-login's logic moved into a shared file, as planned. No money logic changed.
+
+- **T1:**
+  - `close_fix_test`'s "no posting key twice" (which couldn't fail) is replaced by two checks that can: the unique rule on `transactions.posting_key` exists, and a second line with a used key is refused (`23505`).
+  - Reconcile's section 7 is relabelled "a second look: it can't fire while the unique rule on posting_key stands" (`20261209000600_reconcile_label.sql`). The function is copied word for word; the stored function before and after differs in that comment line only (checked with `pg_get_functiondef`), and its permissions are unchanged.
+  - The label check in `reconcile_gaps_test.sql` failed before the migration.
+- **T2:**
+  - `rounding_helpers_test.sql`: 53 known answers, all worked out by hand, for:
+    - the unit rounding helpers at the 8th decimal;
+    - `ceil_div`;
+    - GIC interest for all six terms, and breaking a GIC across Feb 29;
+    - late interest across a rate change and a leap year;
+    - `close_fix_adjustments` called directly (a buy, a sale by amount, a sale of everything, a dividend, no change).
+
+    Every known answer passed the first time: no money bug found.
+  - **One latent finding, marked "to do", not fixed:** `ceil_div` rounds the wrong way when the divisor is negative (7 ÷ −2 gives −2, not −3). No caller passes a negative divisor (every one divides by 4 × days × den), so no amount is affected. Two to-do checks record it; a guard is Dad's call.
+- **kid-login:**
+  - Its logic moved to `supabase/functions/_shared/kid_login.ts`. `kid-login/index.ts` now only connects it to the database and Supabase Auth.
+  - `kid_login.test.ts` has 20 Vitest tests covering every answer: 200, 401, 400 (twice), 405, 409, 423 (twice), 500 (five ways) and 503 (twice), plus the address helper.
+  - Breaking two rules on purpose made 4 tests fail.
+  - The stale header comment about 24-hour locks is gone.
+  - **This changes a deployed function, so `kid-login` joins the Jan 2 redeploy, with its sha256 recorded.**
+- **Fable's eight:** 1–3 in R1, 5 in R3, 6 in R4 (`login_unlock_test`: 60 tries, then Unlock), 8 is T1. Test 4 waits for R2 (its test 1). **Test 7** is in `reconcile_gaps_test.sql`, marked "to do" (Fable 3.4, after launch). It runs and fails as expected without failing the suite.
+- **Results:** database 2,806 of 2,806 (two to-do checks fail as expected), Vitest 522 of 522, end-to-end 137 of 137.
+- **R2's detailed build plan:** `docs/plans/r2-build-plan.md` (no code).
 
 ---
 
