@@ -4,6 +4,7 @@
 //   * a test kid for the lockout test, so the demo kids never get locked;
 //   * a test kid for the PIN-reset test (her PIN changes during it);
 //   * a test kid for calling kid-login directly (lockouts, codes, timing);
+//   * a test kid for Dad's Unlock (R4: she locks herself out, then Dad unlocks her);
 //   * a parent with no authenticator yet, for the first-time setup test.
 // Their details go to .e2e-logins.local (gitignored).
 
@@ -37,6 +38,13 @@ try {
     isTest: true,
   };
   await createKid(admin, apiKid);
+  const unlockKid = {
+    username: 'e2e_unlock',
+    displayName: 'Unlock Test',
+    pin: String(randomInt(0, 1_000_000)).padStart(6, '0'),
+    isTest: true,
+  };
+  await createKid(admin, unlockKid);
   const parent = {
     email: 'e2e.parent@demo.example',
     password: randomBytes(18).toString('base64url'),
@@ -46,7 +54,7 @@ try {
   await createParent(admin, parent);
   writeFileSync(
     '.e2e-logins.local',
-    JSON.stringify({ lockoutKid: kid, resetKid, apiKid, newParent: parent }, null, 2) + '\n',
+    JSON.stringify({ lockoutKid: kid, resetKid, apiKid, unlockKid, newParent: parent }, null, 2) + '\n',
   );
   console.log('End-to-end logins ready.');
 } finally {

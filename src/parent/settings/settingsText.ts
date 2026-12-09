@@ -315,6 +315,8 @@ export interface KidLogin {
   reset_expires: string | null;
   /** Her code ran out before she used it: her old PIN no longer works either. */
   reset_expired: boolean;
+  /** R4: a lock is in force on some device, so Dad can Unlock her. */
+  locked?: boolean;
 }
 
 export const LOGINS = {
@@ -334,6 +336,13 @@ export const LOGINS = {
     `Waiting for her to choose a new PIN${until ? ` (her code works until ${until})` : ''}.`,
   expired: "Her code ran out before she used it, so she can't sign in. Reset her PIN again.",
   done: 'Done',
+  // R4 (review fixes): Dad's Unlock.
+  locked: 'Locked out after too many wrong PINs.',
+  unlock: (name: string) => `Unlock ${name}`,
+  unlockConfirm: (name: string) =>
+    `${name} can sign in again straight away, with the PIN she already has. Her PIN doesn't change. It's recorded with your name and the time.`,
+  unlockYes: (name: string) => `Yes, unlock ${name}`,
+  unlocked: (name: string) => `Done. ${name} can sign in again with her own PIN.`,
 };
 
 /**

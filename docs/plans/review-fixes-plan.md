@@ -1,6 +1,6 @@
 # Review fixes plan: the must-fix list for Jan 2 (for Dad's review)
 
-Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 is built, with the Dashboard's Cancel button, and R3 too (Dec 8; results under each).** R4 and R5 next; R2 waits for Dad. Written 2026-12-08 on `block-2`.
+Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 (with the Dashboard's Cancel button), R3 and R4 are built (Dec 8; results under each).** R5 next; R2 waits for Dad. Written 2026-12-08 on `block-2`.
 
 ## Decisions (Dec 8, Moose's answers)
 
@@ -215,6 +215,22 @@ The rule can't be written "units still move" alone. The trade key is what stops 
 
    **Why this suits siblings:** a sister typing wrong PINs on the shared tablet locks only that tablet for that username, for 15 minutes. The kid locked out can still sign in on her own phone. Even a determined guesser is held to about 20 guesses an hour, at most about 480 a day, against a million possible 6-digit PINs (on average years of guessing). Every lock tells Dad that day, and he can Unlock at once.
 3. **Kept as is:** a right PIN typed during a lock is still refused, every failure looks the same and takes 1.5 s, and wrong reset codes count as wrong PINs.
+
+### R4 built (Dec 8)
+
+- **Migration** `20261209000400_login_unlock.sql`:
+  - **Lock lengths:** 15 minutes, then 1 hour for another of the same kind within 24 hours; never longer.
+  - **Starting over:** the escalation starts over after a successful sign-in, and a right PIN also starts over the day's count of 20. Both count by the order of attempts, not their times: two attempts can share a moment, and with a still test clock they always do.
+  - **The alert** adds "It's the second lock today." when the lock is an hour.
+  - **`unlock_kid_login`:** parent with MFA, logged, refused in plain words if she isn't locked. It reuses `clear_kid_lockouts`, so her PIN and sessions are untouched and her lockout alert settles.
+  - **`parent_logins`** now reports `locked`.
+- **Screen:** Settings → Logins shows "Locked out after too many wrong PINs." and **Unlock {name}** while she's locked, with a plain confirm. No code to type: the authenticator code entered at parent sign-in covers it, like every parent action.
+- **No `kid-login` redeploy is needed:** the Edge Function is unchanged.
+- **Tests first:**
+  - `login_unlock_test.sql`, 26 checks. On the code before the fix, 16 failed: exactly the new rules. The 10 checks of rules that stay the same passed.
+  - End-to-end `settings.spec.ts`: Dad unlocks a girl who locked herself out. She uses 5 wrong PINs in the app, Dad unlocks her, then her same PIN signs her in on the same device. A throwaway test kid "Unlock Test" was added to `e2e-setup.ts`.
+- **Old checks updated to the new rules:** `audit_second_test` (a third lock is an hour; a right PIN starts the day's count over) and `audit_third_test` (no 24-hour locks; it looks back 24 hours, not a week). The SPEC lockout paragraph was updated to match.
+- **Results:** database 2,731 of 2,731, `npm test` 501 of 501, end-to-end 137 of 137. It fits at small phone, tablet and desktop. No time machine: R4 moves no money.
 
 ---
 

@@ -151,12 +151,13 @@ select is((public.record_login_attempt('kid_l', false, '192.0.2.1') ->> 'locked_
   '2026-10-06 10:15-06'::timestamptz, 'a second lock within a day lasts an hour');
 select is(
   (select message from public.alerts where kind = 'lockout' and details ->> 'username' = 'kid_l' order by id desc limit 1),
-  'kid_l''s login is locked for an hour on one device after 5 wrong PINs in a row.',
-  '(still one open alert, now saying how long the latest lock lasts: third audit)');
+  'kid_l''s login is locked for an hour on one device after 5 wrong PINs in a row. It''s the second lock today.',
+  '(still one open alert, now saying how long the latest lock lasts: third audit; "second lock today": R4)');
 select tests.clock('2026-10-06 10:15');
 select public.record_login_attempt('kid_l', false, '192.0.2.1') from generate_series(1, 4);
+-- R4 (review fixes, Moose, 2026-12-08): never longer than an hour (before: a third lasted 24 hours).
 select is((public.record_login_attempt('kid_l', false, '192.0.2.1') ->> 'locked_until')::timestamptz,
-  '2026-10-07 10:15-06'::timestamptz, 'a third lasts 24 hours');
+  '2026-10-06 11:15-06'::timestamptz, 'a third lasts an hour too, never longer (R4)');
 
 -- Another device: 4 wrong PINs, then her right PIN on her own device doesn't reset them.
 select tests.clock('2026-10-08 12:00');
@@ -164,14 +165,16 @@ select public.record_login_attempt('kid_l', false, '198.51.100.9') from generate
 select public.record_login_attempt('kid_l', true, '203.0.113.50');
 select ok((public.record_login_attempt('kid_l', false, '198.51.100.9') ->> 'locked_until') is not null,
   'her right PIN on her own device doesn''t give a stranger''s device fresh tries');
--- Username-wide: a right PIN doesn't reset the day's count either.
+-- Username-wide: since R4 (Moose, 2026-12-08), a right PIN starts the day's count over.
 select tests.clock('2026-10-10 12:00');
 select public.record_login_attempt('kid_l', false, '192.0.2.' || (100 + n)) from generate_series(1, 18) n;
 select public.record_login_attempt('kid_l', true, '203.0.113.50');
 select is(public.record_login_attempt('kid_l', false, '192.0.2.250') ->> 'locked_until', null,
   '19 wrong PINs today from many devices: not locked yet');
-select ok((public.record_login_attempt('kid_l', false, '192.0.2.251') ->> 'locked_until') is not null,
-  'the 20th in a day locks the username, even though she signed in in between');
+select is(public.record_login_attempt('kid_l', false, '192.0.2.251') ->> 'locked_until', null,
+  'the 20th in a day doesn''t lock the username: she signed in in between, which starts the count over (R4)');
+-- 19 more wrong PINs from other devices, with no right PIN: 20 since she signed in lock it for everyone.
+select public.record_login_attempt('kid_l', false, '192.0.2.' || (150 + n)) from generate_series(1, 19) n;
 select is(lower(public.login_lock_length('kid_l', '', 'username')::text), '01:00:00',
   'a second username-wide lock that day would last an hour');
 

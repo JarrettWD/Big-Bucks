@@ -10,6 +10,7 @@ export interface Logins {
   lockoutKid: { username: string; pin: string };
   resetKid: { username: string; pin: string };
   apiKid: { username: string; pin: string };
+  unlockKid: { username: string; pin: string };
   newParent: { email: string; password: string };
 }
 

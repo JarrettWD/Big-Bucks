@@ -203,7 +203,9 @@ select is(
                                                                  -- Stage 10: Dad's badge check, logged by itself.
                                                                  'parent_check_badges',
                                                                  -- R1 (review fixes): cancelling a stuck trade, logged by itself.
-                                                                 'cancel_stuck_trade'))))
+                                                                 'cancel_stuck_trade',
+                                                                 -- R4 (review fixes): Dad's Unlock, logged by itself.
+                                                                 'unlock_kid_login'))))
          order by 1),
   '{}'::text[],
   'nothing in the database calls an original except its own logging wrapper (so no path skips the log)');
