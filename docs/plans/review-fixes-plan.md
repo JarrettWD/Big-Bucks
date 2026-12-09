@@ -1,6 +1,6 @@
 # Review fixes plan: the must-fix list for Jan 2 (for Dad's review)
 
-Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1's database fix is built (Dec 8, results under R1).** R3 waits for Dad's review of R1. Written 2026-12-08 on `block-2`.
+Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 is built, with the Dashboard's Cancel button, and R3 too (Dec 8; results under each).** R4 and R5 next; R2 waits for Dad. Written 2026-12-08 on `block-2`.
 
 ## Decisions (Dec 8, Moose's answers)
 
@@ -177,6 +177,17 @@ The rule can't be written "units still move" alone. The trade key is what stops 
 
 **Money:** no amount changes. `run_daily` is the nightly jobs, though, so the time machine runs (CLAUDE.md).
 
+### R3 built (Dec 8)
+
+- **Migration** `20261209000300_job_failed_alerts.sql`:
+  - When `run_daily` records a failed job, it raises one open `job_failed` alert per job and day. The alert is in plain words, with the reason and what waits. For example: "The nightly trade settling job failed for Dec 14: <reason>. Trades for that day, and fund work after it, wait until it's fixed. It tries again on every nightly run; ask Buck if it keeps failing."
+  - The alert settles itself on the next `ok` for that job and day.
+  - Previews raise nothing.
+  - **The reconcile run:** a crash is now caught. It raises the same alert, writes no row (so the next call checks that day again) and returns `failed` instead of an error. Both versions of `reconcile_through` get this.
+- **The morning email:** no change was needed. The health check already lists every open alert's words, so the reason reaches the email.
+- **Tests first:** `job_failed_alert_test.sql`, 19 checks. On the code before the fix, 11 failed; now all 19 pass.
+- **Results:** database 2,705 of 2,705, `npm test` 501 of 501, time machine 20 of 20 (162 s), end-to-end 136 of 136.
+
 ---
 
 ## R4. A parent "Unlock", and shorter locks (S1) — not money
@@ -288,6 +299,7 @@ The rule can't be written "units still move" alone. The trade key is what stops 
   - **3.3:** one fund's missing close holds back every fund. At least fix the alert's wording ("its trades").
   - **3.4:** a missed dividend goes unnoticed. Fail loudly on a missing yield, and add a reconcile "missed dividend" check, plus a trade still pending long after its close.
   - **3.5:** the smaller notes: `can_read_account` with nobody signed in, the deposit cap checked at request time only, the 140-day `missing_closes` window, and `job_runs` growing while a close waits.
+- **The local Edge Function container keeps stopping on its own** (Dad, Dec 8). It stopped twice on Dec 8 (exit 255, after WSL or Docker restarts), and then kid sign-in fails with "Something went wrong on our side". Today's fix is `npx supabase stop` then `npx supabase start`. Look at its restart policy, or have the test scripts check it's running first. Local only; production isn't affected.
 - **A later review, medium effort,** of the inner logic of the wish list, badges, learning, graphs and backup functions (Fable section 6: only who may call them was checked).
 
 ---
