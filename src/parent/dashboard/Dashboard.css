@@ -227,6 +227,15 @@
   border-radius: 12px;
   background: #fbfaff;
 }
+.dash__reason {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 4.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 2px solid var(--bb-purple-soft);
+  border-radius: 10px;
+  font: inherit;
+}
 .dash__confirm h4,
 .dash__confirm p {
   margin: 0;

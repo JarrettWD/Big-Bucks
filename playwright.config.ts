@@ -26,7 +26,7 @@ export default defineConfig({
     {
       name: 'android-chrome',
       testIgnore:
-        /(layout|graphs|dashboard|viewas|approvals|settings|fix|onboarding|nightly|look|learn).spec.ts/,
+        /(layout|graphs|dashboard|viewas|approvals|settings|fix|onboarding|nightly|look|learn|stuckTrade).spec.ts/,
       dependencies: ['layout'],
       use: { ...devices['Pixel 7'] },
     },
@@ -81,6 +81,14 @@ export default defineConfig({
       name: 'nightly',
       testMatch: /nightly.spec.ts/,
       dependencies: ['learn'],
+      use: { ...devices['Pixel 7'] },
+    },
+    // R1 (review fixes): Dad cancels a stuck trade from the Dashboard. It plants a stuck trade for
+    // Robin and cancels it, so it runs after everything that reads her requests.
+    {
+      name: 'stuck-trade',
+      testMatch: /stuckTrade.spec.ts/,
+      dependencies: ['nightly'],
       use: { ...devices['Pixel 7'] },
     },
   ],

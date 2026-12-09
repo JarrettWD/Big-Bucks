@@ -100,8 +100,8 @@ Suggested order: **R1 → R3 → R2 → R4 → R5 → R6.** R1 and R3 together m
 - **Guard tests updated for the new table and action:** `explicit_grants_test`, `schema_test`, `append_only_test`, `rls_test` (one new check: a kid can't see stuck-trade records, even her own), `parent_approvals_test` and `stage5_backups_test` (the reset now clears 20 tables).
 - **A small tightening:** a request waiting for a missing close now also holds back her later requests in the same fund, so her trades in a fund always settle in order.
 - **Not done yet, still part of R1:**
-  - The Dashboard's **Cancel this trade** button. The database function is built and tested, but there's no button on any screen yet.
-  - The time machine's Fix-a-close + Sell-all scenario. The time machine has no Fix-a-close step today, so this means teaching its reference model how a fix works. It fits with R2, which changes Fix a close.
+  - ~~The Dashboard's **Cancel this trade** button.~~ **Built Dec 8** (`20261209000200_dashboard_stuck_trade.sql` passes each stuck-trade alert's request number to the Dashboard). The stuck trade's alert shows the kid, the fund and the reason. **Cancel this trade** opens a confirm: Dad types a reason (she sees it), then confirms. The authenticator is the parent sign-in's own step (the database refuses without it); there's no second code prompt, the same as every other parent action. End-to-end test `e2e/stuckTrade.spec.ts`: her notice has the reason, the hold is released, the alert is cleared, and there's one parent log row. It fits at small phone, tablet and desktop. A cancelled trade's alert clears the same way a settled one does: both set `resolved_at` (`stuck_trade_test`, Apr 4 settled and Apr 5 cancelled).
+  - The time machine's Fix-a-close + Sell-all scenario: **moved to R2, step 7** (Dad, Dec 8).
 
 ### R1 decision for Dad: a $0 line, or leave the line out? (Dec 8)
 
@@ -150,7 +150,7 @@ The rule can't be written "units still move" alone. The trade key is what stops 
 4. **Type it twice:** `correct_fund_price` gains a "close again" argument, the way `correct_savings` does for amounts. Fix a close gets a second box, "Type the close again". The old function is dropped, so nothing can skip the check.
 5. **Plain words:** the fix catches the unique-key error and any other unexpected one, and refuses with "This fix couldn't be saved. Nothing changed. Ask Buck." plus the fund and day.
 6. **The preview** shows each kid's difference ("adds 1.01010101 more units") and says which revision this is.
-7. **The time machine** gets a fix followed by a second fix of the same close. Reconcile already counts every `fix:close:%` units line from its trade's time, so revision keys need no change there; I'll prove that with `reconcile:equivalence`.
+7. **The time machine** learns Fix a close (moved here from R1, Dad, Dec 8). Its reference model gets the fix rules: units added at no cost, missing money and its interest, and the dividends the added units would have earned. Then the simulated year gets a fix of a close that a buy settled at, followed by a **Sell all of those $0-cost units** (R1's case), and then a second fix of the same close. Reconcile already counts every `fix:close:%` units line from its trade's time, so revision keys need no change there; I'll prove that with `reconcile:equivalence`.
 
 **Not changed:** fixing the wrong day's close down still lets her keep the extra (Fable's "costs Dad" case). That's by design, and typing the close twice makes the slip less likely. If Dad wants a way to take it back, that's a separate decision.
 

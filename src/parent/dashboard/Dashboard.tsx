@@ -144,9 +144,9 @@ export default function Dashboard() {
           {dash.alerts.length === 0 && <p className="dash__muted">{TEXT.noAlerts}</p>}
           <AlertList
             items={dash.alerts}
-            onDone={async () => {
+            onDone={async (say) => {
               const fresh = await reload();
-              setDone(TEXT.ackDone(profile?.displayName ?? 'you', fresh?.now ?? ''));
+              setDone(say(profile?.displayName ?? 'you', fresh?.now ?? ''));
             }}
           />
           {dash.alerts_quiet.length > 0 && (
@@ -154,9 +154,9 @@ export default function Dashboard() {
               <summary>{TEXT.testAccounts(dash.alerts_quiet.length)}</summary>
               <AlertList
                 items={dash.alerts_quiet}
-                onDone={async () => {
+                onDone={async (say) => {
                   const fresh = await reload();
-                  setDone(TEXT.ackDone(profile?.displayName ?? 'you', fresh?.now ?? ''));
+                  setDone(say(profile?.displayName ?? 'you', fresh?.now ?? ''));
                 }}
               />
             </details>
@@ -320,8 +320,12 @@ function ExpiringList({ items }: { items: DashExpiring[] }) {
   );
 }
 
-function AlertList({ items, onDone }: { items: DashAlert[]; onDone: () => Promise<void> }) {
+/** What the done line says, given who did it and when. */
+type Say = (who: string, when: string) => string;
+
+function AlertList({ items, onDone }: { items: DashAlert[]; onDone: (say: Say) => Promise<void> }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [cancelling, setCancelling] = useState<number | null>(null);
   return (
     <ul className="dash__plain dash__stack">
       {items.map((a) => (
@@ -334,13 +338,37 @@ function AlertList({ items, onDone }: { items: DashAlert[]; onDone: () => Promis
               {TEXT.fixClose}
             </Link>
           )}
+          {a.kind === 'trade_failed' &&
+            a.request_id != null &&
+            (cancelling === a.id ? (
+              <CancelTradeConfirm
+                requestId={a.request_id}
+                kid={a.kid ?? 'her'}
+                onBack={() => setCancelling(null)}
+                onDone={onDone}
+              />
+            ) : (
+              <button
+                type="button"
+                className="dash__btn"
+                onClick={() => {
+                  setOpen(null);
+                  setCancelling(a.id);
+                }}
+              >
+                {TEXT.cancelTrade}
+              </button>
+            ))}
           {open === a.id ? (
             <AckConfirm id={a.id} onCancel={() => setOpen(null)} onDone={onDone} />
           ) : (
             <button
               type="button"
               className="dash__btn dash__btn--quiet"
-              onClick={() => setOpen(a.id)}
+              onClick={() => {
+                setCancelling(null);
+                setOpen(a.id);
+              }}
             >
               {TEXT.acknowledge}
             </button>
@@ -358,7 +386,7 @@ function AckConfirm({
 }: {
   id: number;
   onCancel: () => void;
-  onDone: () => Promise<void>;
+  onDone: (say: Say) => Promise<void>;
 }) {
   const hid = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -375,7 +403,7 @@ function AckConfirm({
       setFailed(error.message);
       return;
     }
-    await onDone();
+    await onDone(TEXT.ackDone);
   };
   return (
     <div className="dash__confirm" role="group" aria-labelledby={hid}>
@@ -397,6 +425,82 @@ function AckConfirm({
           className="dash__btn dash__btn--quiet"
           disabled={saving}
           onClick={onCancel}
+        >
+          {TEXT.back}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** R1 (review fixes): Dad cancels a trade that couldn't settle, with a reason she reads. */
+function CancelTradeConfirm({
+  requestId,
+  kid,
+  onBack,
+  onDone,
+}: {
+  requestId: number;
+  kid: string;
+  onBack: () => void;
+  onDone: (say: Say) => Promise<void>;
+}) {
+  const hid = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+  const go = async () => {
+    setSaving(true);
+    setFailed(null);
+    const { error } = await supabase.rpc('cancel_stuck_trade', {
+      p_request_id: requestId,
+      p_reason: reason.trim(),
+    });
+    if (error) {
+      setSaving(false);
+      setFailed(error.message);
+      return;
+    }
+    await onDone((who, when) => TEXT.cancelDone(kid, who, when));
+  };
+  return (
+    <div className="dash__confirm" role="group" aria-labelledby={hid}>
+      <h4 id={hid} tabIndex={-1} ref={headingRef}>
+        {TEXT.cancelHeading(kid)}
+      </h4>
+      <p>{TEXT.cancelLine}</p>
+      <label htmlFor={`${hid}-r`}>{TEXT.cancelReason(kid)}</label>
+      <textarea
+        id={`${hid}-r`}
+        className="dash__reason"
+        value={reason}
+        rows={3}
+        maxLength={500}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      {failed && (
+        <p className="dash__error" role="alert">
+          {failed}
+        </p>
+      )}
+      <div className="dash__actions">
+        <button
+          type="button"
+          className="dash__btn"
+          disabled={saving || reason.trim() === ''}
+          onClick={() => void go()}
+        >
+          {saving ? TEXT.saving : TEXT.cancelYes}
+        </button>
+        <button
+          type="button"
+          className="dash__btn dash__btn--quiet"
+          disabled={saving}
+          onClick={onBack}
         >
           {TEXT.back}
         </button>

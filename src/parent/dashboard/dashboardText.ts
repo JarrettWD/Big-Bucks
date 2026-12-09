@@ -57,6 +57,8 @@ export interface DashAlert {
   message: string;
   since: string;
   is_quiet: boolean;
+  /** A trade that couldn't settle (trade_failed): its request, so Dad can cancel it. */
+  request_id?: number | null;
 }
 export interface DashNotice {
   title: string;
@@ -143,6 +145,15 @@ export const TEXT = {
   back: 'Back',
   saving: 'Saving…',
   ackDone: (who: string, when: string) => `Done. Alert acknowledged. Recorded: ${who}, ${when}.`,
+  // R1 (review fixes): a trade that couldn't settle.
+  cancelTrade: 'Cancel this trade',
+  cancelHeading: (kid: string) => `Cancel ${kid}’s trade?`,
+  cancelLine:
+    'Nothing is bought or sold. What was set aside for it is hers to use again, and she gets a notice with your reason. It’s recorded with your name and the time.',
+  cancelReason: (kid: string) => `Reason (${kid} sees this)`,
+  cancelYes: 'Yes, cancel the trade',
+  cancelDone: (kid: string, who: string, when: string) =>
+    `Done. ${kid}’s trade is cancelled. Recorded: ${who}, ${when}.`,
   kids: 'The girls',
   worth: 'Total worth',
   savings: 'Savings',
