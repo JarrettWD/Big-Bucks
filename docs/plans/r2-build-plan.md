@@ -1,6 +1,6 @@
 # R2 build plan: fixing a close a second time (for Dad's and Moose's review)
 
-Written 2026-12-09 on `block-2`. **No code yet.** This expands R2 in `review-fixes-plan.md` into steps, tests and risks. Nothing here touches production before the Jan 2 session.
+Written 2026-12-09 on `block-2`. **Approved Dec 11 (Dad and Moose); built Dec 11, Half A and Half B** (results in PROGRESS; how the time machine scenario was built, under B6). This expands R2 in `review-fixes-plan.md` into steps, tests and risks. Nothing here touches production before the Jan 2 session.
 
 ## What's wrong today (checked in the code)
 
@@ -156,6 +156,7 @@ A new parent-only, append-only table. One row per revision, per kid, per trade o
   4. Dad fixes the same close again, to the true value (revision 2). Units are added back after she'd sold everything, plus the dividends they'd have earned.
   5. A second, refused step: a revision back toward the old value posts nothing.
 - **Compared to the cent,** as every day already is: balances, units, fund cost, interest, dividends, statements, reconcile clean.
+- **As built (Dec 11):** the TSX fund's Oct 18, 2027 close, published $2.00 too high; kid A buys $300 that day. Fix 1 (Oct 25) to true + $1.00; she sells everything Nov 15; Q4's dividend is paid in January; fix 2 (Jan 20) to true + $1.50 adds nothing but stores the close (D1); fix 3 (Jan 21) to the true close adds the rest, plus Q4's dividend on those units with its interest, under `:r3` keys. Two changes from the steps above: the provider's recheck has the true close, so each wrong stored close raises the price-mismatch alert, and Dad acknowledges it when he fixes; so that the year ends on the true close with no alert open, the "adds nothing" fix comes second and the fix to the true value third. The model works out buys only; sales and a quarter's dividend at a fixed close are covered by `close_refix_test.sql`.
 
 ### What could go wrong, and what catches it
 

@@ -13,6 +13,8 @@ export interface GeneratedClose {
   day: Day;
   close: string; // dollars, exact decimal
   publishedAt: Moment;
+  /** R2: what the provider says when it rechecks, where the published close was wrong. */
+  provider?: string;
 }
 
 export const SPLIT = { fund: 'nasdaq100' as FundId, day: '2027-11-15', from: 1n, to: 2n };
@@ -46,6 +48,14 @@ export const LATE_CLOSE_3 = {
   publishedAt: '2027-10-04 21:00',
   waits: ['2027-10-01', '2027-10-02', '2027-10-03'],
 };
+/**
+ * R2: the TSX fund's Oct 18, 2027 close is published $2.00 too high; the provider's recheck has the
+ * true close, so Dad is alerted. Kid A's buy settles at it. Dad fixes it three times: $1.00 lower,
+ * then back up $0.50 (adds nothing), then to the true close; she sells everything after the first
+ * fix (scenario.ts).
+ */
+export const WRONG_CLOSE = { fund: 'tsx' as FundId, day: '2027-10-18', plusMills: 2000n };
+
 /** A day the Nasdaq-100 falls hard: the dollar sale requested the evening before sells everything. */
 export const BIG_DROP_DAY = '2028-02-24';
 
@@ -108,7 +118,14 @@ export function generateCloses(holidayList: Holiday[], from: Day, through: Day):
       );
       // Confirmed at 9:00 pm Alberta time (the price fix); a late one on a later evening.
       const publishedAt = late ? late.publishedAt : at(d, CONFIRM_AT);
-      out.push({ fund, day: d, close: mills(price), publishedAt });
+      const wrong = fund === WRONG_CLOSE.fund && d === WRONG_CLOSE.day ? WRONG_CLOSE.plusMills : 0n;
+      out.push({
+        fund,
+        day: d,
+        close: mills(price + wrong),
+        publishedAt,
+        ...(wrong ? { provider: mills(price) } : {}),
+      });
     }
   }
   return out;

@@ -159,15 +159,41 @@ describe('Fix a close: typing the close twice', () => {
     expect(screen.queryByText(/^Done\./)).toBeNull();
   });
 
-  it('a second fix the database can’t save yet says so, and Yes stays off', async () => {
-    const blocked =
-      'This close was already fixed once. Fixing it again needs a change that’s coming soon; nothing was saved. Ask Buck.';
+  it('a second fix says so, and Yes stays on', async () => {
+    const revision =
+      'This is the second fix of this close: it adds only what earlier fixes didn’t.';
     rpc.mockImplementation(async (_fn: string, a: { p_close: string | null }) => ({
-      data: { ...preview(a.p_close), blocked: a.p_close === null ? null : blocked },
+      data: {
+        ...preview(a.p_close),
+        ...(a.p_close === null ? {} : { revision: 2, revision_words: revision }),
+      },
       error: null,
     }));
     await fill('481.08');
-    expect(screen.getByRole('alert').textContent).toBe(blocked);
-    expect(screen.getByRole('button', { name: TEXT.yes })).toHaveProperty('disabled', true);
+    expect(screen.getByText(revision)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: TEXT.yes })).toHaveProperty('disabled', false);
+  });
+
+  it('a fix that adds nothing says why, and Yes still stores the close (Dad, Dec 11)', async () => {
+    const nothing =
+      'An earlier fix already gave her more than this one would. A fix can only add, so nothing changes. If the earlier fix was a mistake, ask Buck.';
+    rpc.mockImplementation(async (_fn: string, a: { p_close: string | null }) => ({
+      data: {
+        ...preview(a.p_close),
+        ...(a.p_close === null
+          ? {}
+          : {
+              revision: 3,
+              revision_words: 'This is the third fix of this close.',
+              nothing_words: nothing,
+            }),
+      },
+      error: null,
+    }));
+    await fill('481.08');
+    expect(screen.getByText(nothing)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: TEXT.yes })).toHaveProperty('disabled', false);
   });
 });

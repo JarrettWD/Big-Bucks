@@ -4,7 +4,7 @@
 
 import { Q } from './model/rational.ts';
 import type { Action, FundId, Model } from './model/model.ts';
-import { BIG_DROP_DAY } from './prices.ts';
+import { BIG_DROP_DAY, WRONG_CLOSE } from './prices.ts';
 import { dayOf } from './model/calendar.ts';
 
 export const START = '2027-07-01 08:00';
@@ -33,6 +33,16 @@ const sellWorthAll =
     const close = m.latestClose(fund, dayOf(m.clock), m.clock)!;
     return { kind: 'sell', kid, fund, cents: units.mul(close).mul(Q.of(100)).floor(), label };
   };
+
+/** Fix a close (R2): the stored close for WRONG_CLOSE's day, moved by `dollars` (exact to the thousandth). */
+const fixClose =
+  (dollars: string) =>
+  (m: Model): Action => ({
+    kind: 'fix_close',
+    fund: WRONG_CLOSE.fund,
+    day: WRONG_CLOSE.day,
+    close: Q.dec(m.storedClose(WRONG_CLOSE.fund, WRONG_CLOSE.day)).add(Q.dec(dollars)).toFixed(3),
+  });
 
 export const STEPS: Step[] = [
   // July 2027 ---------------------------------------------------------------
@@ -260,6 +270,23 @@ export const STEPS: Step[] = [
     why: 'NYSE open on Canadian Thanksgiving: settles that day',
   },
 
+  // R2: Fix a close + Sell all. The TSX fund's Oct 18 close is published $2.00 too high (prices.ts).
+  {
+    at: '2027-10-18 10:00',
+    do: { kind: 'buy', kid: 'A', fund: 'tsx', cents: $(300), label: 'tA_fix' },
+    why: 'settles at a close published $2.00 too high: she gets too few units',
+  },
+  {
+    at: '2027-10-25 12:00',
+    do: fixClose('-1'),
+    why: 'Fix a close, first look: $1.00 lower (still $1.00 too high): adds units at no cost',
+  },
+  {
+    at: '2027-11-15 10:00',
+    do: { kind: 'sell_all', kid: 'A', fund: 'tsx', label: 'tA_fixsell' },
+    why: 'she sells all her TSX units, the fixed ones too (a fair price, so nothing to fix)',
+  },
+
   // November: a request expiring across Toronto's clock change, the split, an NYSE early close
   {
     at: '2027-11-03 10:00',
@@ -432,6 +459,16 @@ export const STEPS: Step[] = [
     at: '2028-01-15 17:00',
     do: { kind: 'request_status', label: 'dB_x7', status: 'expired' },
     why: 'expired 7 × 24 hours later (10:00 Jan 15)',
+  },
+  {
+    at: '2028-01-20 12:00',
+    do: fixClose('0.5'),
+    why: 'a second fix back up $0.50: the close is stored, but an earlier fix already gave her more, so nothing posts',
+  },
+  {
+    at: '2028-01-21 12:00',
+    do: fixClose('-1.5'),
+    why: "a third fix, to the true close: adds only what's still missing, and Q4's dividend on those units",
   },
   {
     at: '2028-01-21 17:00',

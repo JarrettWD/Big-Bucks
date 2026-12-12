@@ -88,9 +88,7 @@ export default function FixClose() {
   const typed = closeOk && source.trim() !== '';
   const same = p !== null && p.new_close_words !== null && p.new_close_words === p.old_close_words;
   const againTyped = closeAgain.trim() !== '';
-  const blocked = p?.blocked ?? null;
-  const ready =
-    typed && againTyped && p !== null && current?.problem === null && !same && blocked === null;
+  const ready = typed && againTyped && p !== null && current?.problem === null && !same;
   const problem = failed ?? current?.problem ?? null;
 
   const save = async () => {
@@ -251,11 +249,8 @@ export default function FixClose() {
                   {p.fund_name}, {p.day_words}: {price2(p.old_close_words)} →{' '}
                   {price2(p.new_close_words)}
                 </p>
-                {blocked && (
-                  <p className="set__error" role="alert">
-                    {blocked}
-                  </p>
-                )}
+                {p.revision_words && <p className="set__muted">{p.revision_words}</p>}
+                {p.nothing_words && <p className="set__facts">{p.nothing_words}</p>}
                 {p.adjustments.length === 0 ? (
                   <p className="set__muted">{TEXT.nothingUsed}</p>
                 ) : (

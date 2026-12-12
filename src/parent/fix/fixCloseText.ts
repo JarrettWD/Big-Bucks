@@ -19,8 +19,11 @@ export interface ClosePreview {
   fetched_words: string;
   final: boolean;
   new_close_words: string | null;
-  /** Why this fix can't be saved yet (R2 Half A: a second fix of a close), or null. */
-  blocked?: string | null;
+  /** R2: which fix of this close this is, only when it's the second or later. */
+  revision?: number;
+  revision_words?: string;
+  /** R2: every line is "no change" because an earlier fix already gave more (the close is still stored). */
+  nothing_words?: string;
   adjustments: CloseAdjustment[];
 }
 

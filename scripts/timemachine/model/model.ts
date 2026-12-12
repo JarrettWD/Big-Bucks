@@ -92,7 +92,13 @@ export type Action =
       amount: string;
       line: string;
       checked: boolean;
-    };
+    }
+  /**
+   * Fix a close (R2): Dad types the right close for a fund and day. Everything that settled at it gets
+   * what's still missing, in her favour; a later fix of the same close adds only what earlier ones
+   * didn't. close is dollars, exact.
+   */
+  | { kind: 'fix_close'; fund: FundId; day: Day; close: string };
 
 /** The history lines a correction can be linked to in the scenario, as postings. */
 const LINE_POSTING: Record<string, PostingKind> = {
@@ -120,7 +126,10 @@ export type PostingKind =
   | 'correction_add'
   | 'correction_take'
   /** Interest money missed while it waited to reach savings (a late close). */
-  | 'late_interest';
+  | 'late_interest'
+  /** Fix a close (R2): units added at no cost, and money added (dividends on them, with interest). */
+  | 'fix_units'
+  | 'fix_money';
 
 /** One money event as it should appear in the ledger. */
 export interface Posting {
@@ -171,6 +180,8 @@ interface Req {
   status: 'pending' | 'approved' | 'declined' | 'expired' | 'settled';
   settleAt?: Moment;
   settleDay?: Day;
+  /** A settled buy: the units it got (Fix a close works from them). */
+  units?: Q;
 }
 
 interface Kid {
@@ -178,7 +189,18 @@ interface Kid {
   opened: Day;
   savings: bigint;
   netDeposits: bigint;
-  unitChanges: { at: Moment; fund: FundId; units: Q }[];
+  /**
+   * divFrom: units a fix added (R2) count for a dividend paid after the fix from the trade's moment,
+   * not the fix's (dividend_unit_days); postedAt is when the fix added them.
+   */
+  unitChanges: {
+    at: Moment;
+    fund: FundId;
+    units: Q;
+    divFrom?: Moment;
+    postedAt?: Moment;
+    fixOf?: string;
+  }[];
   accruals: Map<Day, Q>;
   tradeDays: Set<string>;
   /** Has she signed the account agreement? */
@@ -243,6 +265,22 @@ export class Model {
   private skipped = new Set<Day>();
   /** Fix a mistake: cents already taken from each line by earlier fixes. */
   private takenFromLine = new Map<string, bigint>();
+  /** Fix a close (R2): how many fixes changed each close, and the units each fix gave each buy. */
+  private closeFixes = new Map<string, number>(); // `${fund}|${day}`
+  private fixGivenUnits = new Map<string, Q>(); // request label
+  /** Every dividend paid, as Fix a close needs it to work out what added units would have earned. */
+  private paidDividends: {
+    kid: string;
+    fund: FundId;
+    qFrom: Day;
+    qStart: Day;
+    qDays: number;
+    close: Q;
+    yld: Q;
+    day: Day;
+    postedAt: Moment;
+    cents: bigint;
+  }[] = [];
   readonly postings: Posting[] = [];
   readonly dayFigures = new Map<string, DayFigures>(); // `${kid}|${day}`
   readonly accrualLog: {
@@ -434,6 +472,23 @@ export class Model {
     return sumQ(
       this.kid(kid)
         .unitChanges.filter((u) => u.fund === fund && u.at <= t)
+        .map((u) => u.units),
+    );
+  }
+
+  /**
+   * Units for a dividend's working at moment t, as the database counts them when it pays (or later
+   * works out) a dividend posted at asOf: a fix's units from the trade's moment when the fix came
+   * before asOf, else from the fix itself (R2).
+   */
+  private divUnitsAt(kid: string, fund: FundId, t: Moment, asOf: Moment): Q {
+    return sumQ(
+      this.kid(kid)
+        .unitChanges.filter(
+          (u) =>
+            u.fund === fund &&
+            (u.divFrom !== undefined && u.postedAt! <= asOf ? u.divFrom : u.at) <= t,
+        )
         .map((u) => u.units),
     );
   }
@@ -748,7 +803,7 @@ export class Model {
         for (const k of this.kids.values()) {
           let unitDays = Q.ZERO;
           for (let x = qFrom; x < qStart; x = addDays(x, 1)) {
-            let u = this.unitsAt(k.id, f, at(x, '23:59'));
+            let u = this.divUnitsAt(k.id, f, at(x, '23:59'), this.now);
             for (const s of splitsIn) if (s.day > x) u = u.mul(Q.of(s.to, s.from));
             unitDays = unitDays.add(u);
           }
@@ -765,6 +820,18 @@ export class Model {
               const day = this.savingsDay(d, run);
               this.postings.push({ kid: kidId, day, kind: 'dividend', cents, fund: f });
               this.creditLate(kidId, cents, d, day, run);
+              this.paidDividends.push({
+                kid: kidId,
+                fund: f,
+                qFrom,
+                qStart,
+                qDays,
+                close,
+                yld,
+                day,
+                postedAt: run,
+                cents,
+              });
             },
           });
         }
@@ -846,6 +913,7 @@ export class Model {
         this.scheduled.push({ at: at(day, '00:00'), run: () => (k.savings -= r.cents) });
       }
       k.unitChanges.push({ at: t, fund, units });
+      r.units = units;
       this.postings.push({
         kid: k.id,
         day: dayOf(t),
@@ -1062,6 +1130,9 @@ export class Model {
         });
         return { ok: true };
       }
+      case 'fix_close':
+        this.fixClose(t, a.fund, a.day, Q.dec(a.close));
+        return { ok: true };
       case 'add_rate': {
         const { vehicle, term } = a.rate;
         const week = () => this.week(today, (d) => this.rateOn(vehicle, term, d));
@@ -1190,6 +1261,111 @@ export class Model {
       balance: cents,
       createdAt,
     });
+  }
+
+  /** The close stored for a fund and day, to the thousandth (the scenario types fixes from it). */
+  storedClose(fund: FundId, day: Day): string {
+    return this.closeOf(fund, day).toFixed(3);
+  }
+
+  /**
+   * Fix a close (R2), worked out here from the rules, not from the database's code:
+   *  - each buy that settled at the close should have got amount ÷ close units, rounded up to 8
+   *    places; whatever she and earlier fixes of this close don't have yet is added now, at no cost;
+   *  - those units would have earned dividends already paid: each such dividend is worked out again
+   *    with them, counted from the trade (and with units earlier fixes added after it was paid), less
+   *    what she has had for it; the difference, with its savings interest from the day the dividend
+   *    was paid to yesterday, each rounded up, goes into savings now;
+   *  - on later dividends the added units count from the trade day (divUnitsAt);
+   *  - the corrected close is stored, so that day's value in the graphs uses it.
+   * The scenario fixes only a close that buys settled at, and not a quarter's last: sales and a
+   * quarter's dividend at a fixed close are covered by close_refix_test.sql and close_fix_test.sql.
+   */
+  private fixClose(t: Moment, fund: FundId, day: Day, close: Q): void {
+    const key = `${fund}|${day}`;
+    const stored = this.closes.get(key);
+    if (!stored) throw new Error(`fix_close: no close stored for ${fund} on ${day}`);
+    if (stored.close.eq(close))
+      throw new Error('fix_close: the model only fixes a close to a new value');
+    this.closeFixes.set(key, (this.closeFixes.get(key) ?? 0) + 1);
+    const today = dayOf(t);
+    for (const r of this.reqs.values()) {
+      if (r.fund !== fund || r.settleDay !== day || r.status !== 'settled') continue;
+      if (r.kind !== 'buy')
+        throw new Error('fix_close: the model fixes buys only (see close_refix_test)');
+      const k = this.kid(r.kid);
+      const given = this.fixGivenUnits.get(r.label) ?? Q.ZERO;
+      const should = Q.of(r.cents, 100).div(close).ceilTo(8);
+      const extra = should.sub(r.units!).sub(given);
+      if (extra.sign() <= 0) continue; // a fix only adds
+      this.fixGivenUnits.set(r.label, given.add(extra));
+      // What the added units would have earned, for each dividend already paid for a quarter that
+      // ended on or after the trade day.
+      let money = 0n;
+      for (const v of this.paidDividends) {
+        if (v.kid !== r.kid || v.fund !== fund || addDays(v.qStart, -1) < day) continue;
+        // Units this request's earlier fixes added after the dividend was paid: it didn't count them,
+        // but those fixes already added what they'd have earned.
+        const after = sumQ(
+          k.unitChanges
+            .filter((u) => u.fixOf === r.label && u.postedAt! > v.postedAt)
+            .map((u) => u.units),
+        );
+        const amount = (plus: Q): bigint => {
+          let unitDays = Q.ZERO;
+          for (let x = v.qFrom; x < v.qStart; x = addDays(x, 1)) {
+            let u = this.divUnitsAt(r.kid, fund, at(x, '23:59'), v.postedAt);
+            if (x >= day) u = u.add(plus);
+            unitDays = unitDays.add(u);
+          }
+          return unitDays.div(Q.of(v.qDays)).mul(v.close).mul(v.yld).div(Q.of(4)).ceil();
+        };
+        const had = after.sign() > 0 ? amount(after) : v.cents;
+        const miss = amount(after.add(extra)) - had;
+        if (miss <= 0n) continue;
+        money += miss + this.lateInterest(miss, v.day, today);
+      }
+      k.unitChanges.push({
+        at: t,
+        fund,
+        units: extra,
+        divFrom: r.settleAt!,
+        postedAt: t,
+        fixOf: r.label,
+      });
+      this.postings.push({
+        kid: r.kid,
+        day: today,
+        kind: 'fix_units',
+        cents: 0n,
+        units: extra,
+        fund,
+      });
+      if (money > 0n) {
+        k.savings += money;
+        this.postings.push({
+          kid: r.kid,
+          day: today,
+          kind: 'fix_money',
+          cents: money,
+          countsAs: 'earned',
+        });
+      }
+    }
+    this.closes.set(key, { close, publishedAt: stored.publishedAt });
+    // The graphs read past days at the stored closes: the fixed day, and any day after it that the
+    // next close hasn't reached yet, now show the corrected close.
+    for (const k of this.kids.values()) {
+      for (let d = day; d < today; d = addDays(d, 1)) {
+        if (d > day && this.closes.has(`${fund}|${d}`)) break;
+        const fig = this.dayFigures.get(`${k.id}|${d}`);
+        if (!fig) continue;
+        const u = this.unitsAt(k.id, fund, at(d, '23:59'));
+        const v = u.sign() === 0 ? 0n : u.mul(close).mul(Q.of(100)).round();
+        fig.total += v - fig.funds.get(fund)!;
+        fig.funds.set(fund, v);
+      }
+    }
   }
 
   // ---------------------------------------------------------------- what the screens should show
@@ -1410,6 +1586,7 @@ export class Model {
         interest += p.cents;
       else if (p.kind === 'dividend') dividends += p.cents;
       else if (p.kind === 'sell') got += p.cents;
+      else if (p.kind === 'fix_money') fixes += p.cents;
       else if (p.kind === 'correction_add' || p.kind === 'correction_take') {
         const signed = p.kind === 'correction_add' ? p.cents : -p.cents;
         if (p.countsAs === 'money') {

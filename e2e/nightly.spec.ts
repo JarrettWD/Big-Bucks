@@ -709,6 +709,38 @@ test('Fix a close: the preview lists her buy, and Yes adds her missing units', a
     );
     expect(fix.summary).toMatch(/^Fixed the TSX close for .*1 trade corrected/);
 
+    // R2 Half B (Dec 11): a second fix of the same close says so, and adds only what's still missing.
+    const lower2 = (Math.round(lower * 100) - 10) / 100;
+    await page.goto(`./parent/fix-close?fund=tsx&date=${snapDay}`);
+    await expect(page.getByText(/^Stored close for /)).toBeVisible();
+    await page.getByLabel('The official close').fill(lower2.toFixed(2));
+    await page.getByLabel('Type the close again').fill(lower2.toFixed(2));
+    await page.getByLabel('Where it comes from').fill('Test: TSX rechecked');
+    await expect(
+      page.getByText(
+        "This is the second fix of this close: it adds only what earlier fixes didn't.",
+      ),
+    ).toBeVisible();
+    for (const size of SIZES.filter((s) =>
+      ['small-phone', 'tablet-portrait', 'desktop'].includes(s.name),
+    )) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      expect(await layoutProblems(page), `a second fix at ${size.name}`).toEqual([]);
+    }
+    await page.getByRole('button', { name: 'Yes, fix the close' }).click();
+    await expect(page.getByText(/^Done\. The TSX close for /)).toBeVisible();
+    const [fix2] = await withDb((db) =>
+      db.q<{ units: string; should: string; summary: string }>(
+        `select t.units::text,
+                (ceil(10.00 / $2::numeric * 100000000) / 100000000 - $3::numeric - $4::numeric)::numeric(20,8)::text as should,
+                (select summary from public.parent_actions where action = 'correct_fund_price' order by id desc limit 1) as summary
+           from public.transactions t where t.posting_key = $1`,
+        [`fix:close:tsx:${snapDay}:${snapBuy}:r2`, lower2.toFixed(2), units, fix.units],
+      ),
+    );
+    expect(fix2.units).toBe(fix2.should);
+    expect(fix2.summary).toMatch(/\(Fix 2 of this close\.\) 1 trade corrected\.$/);
+
     // Block 1 item 5 (Dad, 2026-11-16): her Graphs tab labels the buy at the fixed close, with a
     // ? that explains, at a small phone, a tablet and a desktop.
     await page.context().clearCookies();
@@ -718,7 +750,7 @@ test('Fix a close: the preview lists her buy, and Yes adds her missing units', a
     await expect(page.getByText('Hi, Robin!')).toBeVisible();
     await page.goto('./kid/graphs?g=funds');
     await page.getByRole('button', { name: /^TSX/ }).click();
-    const label = `You bought $10.00 at ${formatPrice(lower.toFixed(2))} · price fixed`;
+    const label = `You bought $10.00 at ${formatPrice(lower2.toFixed(2))} · price fixed`;
     const item = page.locator('.graph__list li', { hasText: label });
     await expect(item).toHaveCount(1);
     for (const size of SIZES.filter((s) =>

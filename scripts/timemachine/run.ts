@@ -388,6 +388,27 @@ async function main(): Promise<void> {
               [...args, null, a.checked ? a.amount : null, crypto.randomUUID()],
             );
           }
+          case 'fix_close': {
+            // Dad answers the provider's mismatch alert for this close: he has checked the official
+            // close, and fixes it.
+            const open = await db.q<{ id: string }>(
+              `select id::text from public.alerts where kind = 'price_mismatch' and resolved_at is null
+                  and details ->> 'fund_id' = $1 and details ->> 'date' = $2`,
+              [a.fund, a.day],
+            );
+            for (const { id } of open) {
+              const ack = await db.call(PARENT, 'select public.acknowledge_alert($1)', [
+                Number(id),
+              ]);
+              if (!ack.ok) return ack;
+            }
+            // Typed twice, as the screen sends it (R2).
+            return db.call(
+              PARENT,
+              'select public.correct_fund_price($1, $2::date, $3::numeric, $3::numeric, $4)',
+              [a.fund, a.day, a.close, 'Time machine: the official close'],
+            );
+          }
           case 'cancel': {
             const target = changeId.get(a.label);
             if (!target) throw new Error(`nothing labelled ${a.label}`);
@@ -565,9 +586,10 @@ async function main(): Promise<void> {
     let mismatchRuns = 0;
     const observeConfirmed = async (day: Day) => {
       for (const c of closes.filter((x) => x.day === day && published.has(`${x.fund}|${x.day}`))) {
+        // The provider has the true close, even where the published one was wrong (R2).
         const o = await db.call(SERVER, 'select public.record_price_observations($1, $2::jsonb)', [
           c.fund,
-          JSON.stringify([{ date: day, close: c.close }]),
+          JSON.stringify([{ date: day, close: c.provider ?? c.close }]),
         ]);
         if (!o.ok) throw new Error(`record_price_observations failed: ${o.error}`);
       }
@@ -894,6 +916,18 @@ async function comparePostings(
       dbPostings.push({ ...base, kind: 'gic_interest', cents: amt, gic: gl });
     else if (r.type === 'dividend')
       dbPostings.push({ ...base, kind: 'dividend', cents: amt, fund: r.fund_id as FundId });
+    else if (r.type === 'correction' && stem === 'fix' && ref === 'close')
+      dbPostings.push(
+        r.vehicle === 'stock'
+          ? {
+              ...base,
+              kind: 'fix_units',
+              cents: 0n,
+              units: Q.dec(r.units!),
+              fund: r.fund_id as FundId,
+            }
+          : { ...base, kind: 'fix_money', cents: amt },
+      );
     else if (r.type === 'correction')
       dbPostings.push(
         amt > 0n

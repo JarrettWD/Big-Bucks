@@ -4,11 +4,13 @@
 --     mismatch or a missing repeat before anything changes; the old four-argument function is gone;
 --   * anything unexpected inside a fix comes back to Dad in plain words, with nothing saved; his own
 --     plain refusals pass through unchanged;
---   * until Half B, a second fix of a close to a different value that would post anything is refused in
---     plain words, never with "duplicate key"; the preview says so before he presses Yes.
+-- Half B:
+--   * a second (third…) fix of a close adds only what's still missing, under its own keys (:r2, :r3…);
+--     what each fix gave is kept in close_fix_lines; a fix that adds nothing still stores the close;
+--   * fixes made before revisions are filled in from the parent log, checked against the ledger.
 -- Known answers are dated 2028–29, past anything the local demo or end-to-end runs store.
 begin;
-select plan(23);
+select plan(73);
 
 create schema tests;
 create function tests.clock(p_at text) returns void language sql as $$
@@ -138,21 +140,14 @@ select is(tests.err($$select public.correct_fund_price('dow', date '2028-03-05',
 select is(tests.err($$select public.correct_fund_price('dow', date '2028-03-02', 0, 0, 'x')$$),
   'A close is a price above $0, with at most 8 decimal places.', 'a price of $0 keeps its words');
 
--- 4. A second fix to a different value: refused in plain words until Half B ---------------------------
+-- 4. A second fix that adds nothing: the close is stored, and she keeps her units -------------------
 
-delete from before;
-insert into before select tests.footprint();
-select is(tests.err($$select public.correct_fund_price('dow', date '2028-03-01', 8.50, 8.50, 'Better source')$$),
-  'This close was already fixed once. Fixing it again needs a change that''s coming soon; nothing was saved. Ask Buck.',
-  'a second fix that would add more is refused in plain words, not "duplicate key"');
-select is(tests.footprint(), (select f from before), '...and nothing changed');
--- The preview says so before he presses Yes.
-select is(public.close_fix_preview('dow', date '2028-03-01', 8.50) ->> 'blocked',
-  'This close was already fixed once. Fixing it again needs a change that''s coming soon; nothing was saved. Ask Buck.',
-  'the preview says a second fix can''t be saved yet');
-select is(public.close_fix_preview('dow', date '2028-03-02', 19.00) ? 'blocked', false,
-  '...but not for a close that was never fixed');
--- A second fix where nothing changes for anyone still works: at $10.50 her buy was in her favour.
+select is(public.close_fix_preview('dow', date '2028-03-02', 19.00) ? 'revision', false,
+  'a close never fixed has no revision words in its preview');
+select is(public.close_fix_preview('dow', date '2028-03-01', 10.50) ->> 'revision_words',
+  'This is the second fix of this close: it adds only what earlier fixes didn''t.',
+  'a second fix''s preview says so');
+-- At $10.50 her buy would have got fewer units than the first fix gave her.
 select lives_ok($$select public.correct_fund_price('dow', date '2028-03-01', 10.50, 10.50, 'Second look')$$,
   'a second fix that changes nothing for anyone still works');
 select is(tests.units((select acct from k where name = 'a'), 'dow'), 11.11111112::numeric, '...and she keeps her units');
@@ -182,6 +177,251 @@ select lives_ok($$select public.correct_fund_price('dow', date '2028-03-02', 19.
   'with the fault gone, the same fix goes through');
 select is(tests.units((select acct from k where name = 'b'), 'dow'), 5.26315790::numeric,
   'her buy got its missing units: 100 ÷ 19 = 5.26315790');
+
+-- 4. Half B: a second fix adds only what's still missing ----------------------------------------------
+-- Every known answer below is worked out by hand in docs/plans/r2-build-plan.md (Half B's tests). The
+-- savings rate is 3.66% in leap-year 2028, so 1¢ earns exactly 0.0001¢ a day.
+
+-- The second fix of Mar 1's close, refused in Half A, now works: 100 ÷ 8.50 = 11.76470589, rounded up,
+-- less the 11.11111112 she has: 0.65359477 more (revision 3: the $10.50 fix above was the second).
+select lives_ok($$select public.correct_fund_price('dow', date '2028-03-01', 8.50, 8.50, 'Better source')$$,
+  'a second fix of a close now works');
+select is(tests.units((select acct from k where name = 'a'), 'dow'), 11.76470589::numeric,
+  '...and adds only what was still missing: 11.76470589 units in all');
+
+select tests.clock('2028-03-14 17:00');
+insert into public.rates (vehicle, gic_term, rate, effective_date) values ('savings', null, 3.66, '2028-01-01');
+insert into public.settings (key, value, effective_date)
+values ('dividend_yield:tsx', '2.8', date '2027-06-01'), ('dividend_yield:dow', '4.0', date '2027-06-01');
+do $$
+declare v_n text; v_id uuid;
+begin
+  foreach v_n in array array['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10'] loop
+    insert into public.accounts (name, is_test) values ('Test refix ' || v_n, true) returning id into v_id;
+    insert into k values (v_n, v_id);
+  end loop;
+end;
+$$;
+insert into public.transactions (account_id, vehicle, type, amount_cents, effective_at, note)
+select acct, 'savings', 'deposit', 100000, public.edmonton_at('2027-08-01 10:00'), 'test' from k where name like 'f%';
+-- f8's close, stored at 5:00 pm: not final yet.
+insert into public.fund_prices (fund_id, price_date, close) values ('dow', '2028-03-14', 10.00);
+select tests.clock('2028-03-14 21:30');
+insert into public.fund_prices (fund_id, price_date, close) values
+  ('dow', '2028-03-06', 10.00), ('dow', '2028-03-08', 10.00), ('dow', '2028-03-09', 10.00),
+  ('dow', '2028-03-10', 10.00), ('dow', '2028-03-13', 10.00), ('dow', '2027-09-01', 400.00), ('dow', '2027-12-31', 400.00),
+  ('tsx', '2027-12-01', 60.00), ('tsx', '2027-12-31', 50.00);
+-- f1 (Fable's example): $100.00 at a stored $10.00: 10 units.
+insert into t values ('f1', tests.trade((select acct from k where name = 'f1'), 'dow', '2028-03-08', 'buy', 10000, 10.00000000, 10.00));
+-- f2: 2 units on Mar 6, then a $10.00 sale at a stored $10.00 (1 unit).
+select tests.trade((select acct from k where name = 'f2'), 'dow', '2028-03-06', 'buy', 2000, 2.00000000, 10.00);
+insert into t values ('f2', tests.trade((select acct from k where name = 'f2'), 'dow', '2028-03-09', 'sell', 1000, 1.00000000, 10.00, 1000));
+-- f3: 1 unit on Mar 6, all of it sold at a stored $10.00 for $10.00.
+select tests.trade((select acct from k where name = 'f3'), 'dow', '2028-03-06', 'buy', 1000, 1.00000000, 10.00);
+insert into t values ('f3', tests.trade((select acct from k where name = 'f3'), 'dow', '2028-03-10', 'sell', 1000, 1.00000000, 10.00, 1000, true));
+-- f4: 1 Dow unit from Sep 1, 2027, all of Q4. Q4's dividend, paid Mon Jan 3, 2028 at Dec 31's stored
+-- $400.00: 1 × 92 × $400.00 × 4.0% ÷ 4 ÷ 92 = $4.00.
+select tests.trade((select acct from k where name = 'f4'), 'dow', '2027-09-01', 'buy', 40000, 1.00000000, 400.00);
+insert into public.transactions (account_id, vehicle, fund_id, type, amount_cents, posting_key, effective_at, note)
+values ((select acct from k where name = 'f4'), 'savings', 'dow', 'dividend', 400,
+        'dividend:2028Q1:dow:' || (select acct from k where name = 'f4'), public.edmonton_start(date '2028-01-03'), 'test');
+-- f5 (close_fix_test's case h): $600.00 of the TSX fund on Dec 1, 2027 at a stored $60.00 (10 units), and
+-- Q4's dividend paid Tue Jan 4, 2028 on them: 10 × 31 × $50.00 × 2.8% ÷ 4 ÷ 92 = $1.1793 → $1.18.
+insert into t values ('f5', tests.trade((select acct from k where name = 'f5'), 'tsx', '2027-12-01', 'buy', 60000, 10.00000000, 60.00));
+insert into public.transactions (account_id, vehicle, fund_id, type, amount_cents, posting_key, effective_at, note)
+values ((select acct from k where name = 'f5'), 'savings', 'tsx', 'dividend', 118,
+        'dividend:2028Q1:tsx:' || (select acct from k where name = 'f5'), public.edmonton_start(date '2028-01-04'), 'test');
+-- f6 and f7 use the same close: a buy (10 units at $10.00) and a $10.00 sale (1 of 2 units).
+insert into t values ('f6', tests.trade((select acct from k where name = 'f6'), 'dow', '2028-03-13', 'buy', 10000, 10.00000000, 10.00));
+select tests.trade((select acct from k where name = 'f7'), 'dow', '2028-03-06', 'buy', 2000, 2.00000000, 10.00);
+insert into t values ('f7', tests.trade((select acct from k where name = 'f7'), 'dow', '2028-03-13', 'sell', 1000, 1.00000000, 10.00, 1000));
+-- f8: $100.00 at Mar 14's not-yet-final $10.00.
+insert into t values ('f8', tests.trade((select acct from k where name = 'f8'), 'dow', '2028-03-14', 'buy', 10000, 10.00000000, 10.00));
+
+create function tests.key(p_name text) returns text language sql as $$
+  select 'fix:close:' || r.fund_id || ':' || public.edmonton_local(r.settled_at)::date || ':' || r.id
+    from public.requests r where r.id = (select req from t where name = p_name);
+$$;
+create function tests.amount(p_key text) returns bigint language sql as $$
+  select amount_cents from public.transactions where posting_key = p_key;
+$$;
+create function tests.line_units(p_key text) returns numeric language sql as $$
+  select units from public.transactions where posting_key = p_key;
+$$;
+
+-- Fix 1 of each close, on Mar 16 (interest counts to Mar 15).
+select tests.clock('2028-03-16 12:00');
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2028-03-08', 9.90, 9.90, 'First look');
+select public.correct_fund_price('dow', date '2028-03-09', 11.00, 11.00, 'First look');
+select public.correct_fund_price('dow', date '2028-03-10', 10.555, 10.555, 'First look');
+select public.correct_fund_price('dow', date '2027-12-31', 410.00, 410.00, 'First look');
+select public.correct_fund_price('tsx', date '2027-12-01', 55.00, 55.00, 'First look');
+select public.correct_fund_price('dow', date '2028-03-13', 9.00, 9.00, 'First look');
+select public.correct_fund_price('dow', date '2028-03-14', 10.00, 10.00, 'Confirmed');
+select public.correct_fund_price('dow', date '2028-03-14', 9.00, 9.00, 'First look');
+
+-- 4a. Fable's example: $9.90, then $9.00.
+select is(tests.line_units(tests.key('f1')), 0.10101011::numeric, 'fix 1 to $9.90: 100 ÷ 9.90 = 10.10101011, so 0.10101011 more');
+-- The preview of fix 2 says what it is and adds only the difference.
+create temp table pv2 as select public.close_fix_preview('dow', date '2028-03-08', 9.00) p;
+select is((select p ->> 'revision_words' from pv2), 'This is the second fix of this close: it adds only what earlier fixes didn''t.',
+  'the preview says this is the second fix');
+select is((select p -> 'adjustments' -> 0 ->> 'extra_units' from pv2), '1.01010101',
+  '...and that it adds 11.11111112 − 10.10101011 = 1.01010101 units');
+select tests.clock('2028-03-20 12:00');
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2028-03-08', 9.00, 9.00, 'Official close');
+select is(tests.line_units(tests.key('f1') || ':r2'), 1.01010101::numeric, 'fix 2 posts 1.01010101 units under its own key');
+select is(tests.line_units(tests.key('f1') || ':r2'), (select (p -> 'adjustments' -> 0 ->> 'extra_units')::numeric from pv2),
+  '...exactly what the preview said');
+select is(tests.units((select acct from k where name = 'f1'), 'dow'), 11.11111112::numeric,
+  'she has exactly 11.11111112 units, the same as one fix straight to $9.00');
+select is((select count(*)::int from public.notifications where dedupe_key like tests.key('f1') || '%'), 2,
+  'two fixes, two notices (the second isn''t lost to the first one''s key)');
+select is((select body from public.notifications where dedupe_key = tests.key('f1') || ':r2'),
+  'The Dow Jones fund''s Mar 8 close was really $9.00, not $9.90, so your buy should have got a little more. We added the missing bit — worth about $9.09. A fix like this can only add, never take away.',
+  'her second notice: the close fix 1 stored is the "not"');
+select results_eq(
+  $$select revision, units from public.close_fix_lines where request_id = (select req from t where name = 'f1') order by revision$$,
+  $$values (1, 0.10101011::numeric), (2, 1.01010101::numeric)$$, 'each fix''s units are recorded with its revision');
+select ok((select summary from public.parent_actions where action = 'correct_fund_price' order by id desc limit 1)
+          like 'Fixed the Dow Jones close for Mar 8: $9.9000 → $9.0000. (Fix 2 of this close.) 1 trade corrected.',
+  'the log says which fix it was');
+select is((select (details ->> 'revision')::int from public.parent_actions where action = 'correct_fund_price' order by id desc limit 1), 2,
+  '...and keeps the revision');
+
+-- 4b. A sale by amount: $11.00, then $12.00.
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2028-03-09', 12.00, 12.00, 'Official close');
+select is(tests.line_units(tests.key('f2')), 0.09090910::numeric, 'sale fix 1 to $11.00: 10 ÷ 11 = 0.90909090, so 0.09090910 back');
+select is(tests.line_units(tests.key('f2') || ':r2'), 0.07575757::numeric, 'sale fix 2 to $12.00: 0.83333333, so 0.07575757 more back');
+select is(tests.units((select acct from k where name = 'f2'), 'dow'), 1.16666667::numeric,
+  '...0.16666667 back in all, the same as one fix: 2 − 0.83333333 = 1.16666667 units');
+select is((select count(*)::int from public.transactions where posting_key like tests.key('f2') || '%money'), 0,
+  '...and no money missing either time (the proceeds round up to $10.00)');
+
+-- 4c. A sale of everything: the money isn't paid twice.
+select is(tests.amount(tests.key('f3')), 57::bigint, 'fix 1 to $10.555: 56¢ missing, plus 6 days × 56 × 0.0001¢ = 0.0336¢ → 1¢');
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2028-03-10', 10.70, 10.70, 'Official close');
+select is(tests.amount(tests.key('f3') || ':r2'), 15::bigint,
+  'fix 2 to $10.70: $10.70 − $10.00 − 56¢ = 14¢, plus interest on the 14¢ only: 10 days × 0.0014¢ → 1¢');
+select is((select sum(cents)::int from public.close_fix_lines where request_id = (select req from t where name = 'f3')), 70,
+  '...70¢ of missing money in all, never paid twice');
+
+-- 4d. A quarter's dividend at a fixed quarter-end close.
+select is(tests.amount('fix:close:dow:2027-12-31:dividend:' || (select acct from k where name = 'f4')), 11::bigint,
+  'dividend fix 1 to $410: 10¢ missing, plus 73 days × 0.001¢ → 1¢');
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2027-12-31', 420.00, 420.00, 'Official close');
+select is(tests.amount('fix:close:dow:2027-12-31:dividend:' || (select acct from k where name = 'f4') || ':r2'), 11::bigint,
+  'dividend fix 2 to $420: 10¢ more, plus 77 days × 0.001¢ → 1¢');
+select is((select sum(cents)::int from public.close_fix_lines where dividend_id is not null
+            and account_id = (select acct from k where name = 'f4')), 20, '...$4.20 in all, the dividend at the right close');
+
+-- 4e. Dividends on added units across two fixes (close_fix_test's case h, in two steps).
+select is(tests.line_units(tests.key('f5')), 0.90909091::numeric, 'case h fix 1 to $55: 600 ÷ 55 = 10.90909091, so 0.90909091 more');
+select is((select dividend_cents from public.close_fix_lines where request_id = (select req from t where name = 'f5') and revision = 1),
+  11::bigint, '...and Q4''s dividend with them: 129¢ − 118¢ = 11¢');
+select tests.as_parent();
+select public.correct_fund_price('tsx', date '2027-12-01', 50.00, 50.00, 'Official close');
+select is(tests.line_units(tests.key('f5') || ':r2'), 1.09090909::numeric, 'fix 2 to $50: 1.09090909 more');
+select is((select dividend_cents from public.close_fix_lines where request_id = (select req from t where name = 'f5') and revision = 2),
+  13::bigint, '...and the dividend on all 2 added units, 142¢ − 118¢, less the 11¢ already added: 13¢');
+select is(tests.units((select acct from k where name = 'f5'), 'tsx'), 12::numeric, '2 units and 24¢ in all: exactly what one fix to $50 gives');
+select is(tests.amount(tests.key('f5') || ':r2:dividends'), 14::bigint, '...the 13¢ with 76 days × 0.0013¢ → 1¢ of interest');
+
+-- 4f. Two kids, one close: her buy gains, her sister's sale was already in her favour.
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2028-03-13', 8.50, 8.50, 'Official close');
+select is(tests.units((select acct from k where name = 'f6'), 'dow'), 11.76470589::numeric, 'the buy gets its units over two fixes');
+select is((select count(*)::int from public.transactions where posting_key like tests.key('f7') || '%'), 0, 'the sale gets nothing');
+select is((select count(*)::int from public.notifications where account_id = (select acct from k where name = 'f7')), 0,
+  '...and no notice');
+
+-- 4g. A confirm isn't a revision.
+select ok(tests.line_units(tests.key('f8')) = 1.11111112 and tests.line_units(tests.key('f8') || ':r2') is null,
+  'confirming a not-yet-final close, then fixing it, uses the first fix''s keys');
+
+-- 4h. Back toward the old value: nothing posts, the close is stored (D1), and it says why.
+select tests.clock('2028-03-21 12:00');
+select tests.as_parent();
+create temp table pv3 as select public.close_fix_preview('dow', date '2028-03-08', 9.90) p;
+select is((select p ->> 'nothing_words' from pv3),
+  'An earlier fix already gave her more than this one would. A fix can only add, so nothing changes. If the earlier fix was a mistake, ask Buck.',
+  'fix 3 back to $9.90: the preview says nothing changes, and why');
+select is((select p -> 'adjustments' -> 0 ->> 'words' from pv3), 'No change: an earlier fix already gave her more.',
+  '...for her buy too');
+create temp table before3 as select (select count(*) from public.transactions) n, (select count(*) from public.notifications) m;
+select lives_ok($$select public.correct_fund_price('dow', date '2028-03-08', 9.90, 9.90, 'Second look')$$,
+  'fix 3 goes through');
+select ok((select count(*) from public.transactions) = (select n from before3)
+          and (select count(*) from public.notifications) = (select m from before3), '...posting nothing and telling no one');
+select is((select close from public.fund_prices where fund_id = 'dow' and price_date = '2028-03-08'), 9.90::numeric,
+  '...but the corrected close is stored (Dad, Dec 11)');
+select is((select summary from public.parent_actions where action = 'correct_fund_price' order by id desc limit 1),
+  'Fixed the Dow Jones close for Mar 8: $9.0000 → $9.9000. (Fix 3 of this close.) 1 left as it was: no change to her units (an earlier fix already gave her more).',
+  '...and the log says "no change to her units"');
+-- Fix 4 to $8.50: 100 ÷ 8.50 = 11.76470589, so 0.65359477 more, as revision 4.
+select tests.clock('2028-03-22 12:00');
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2028-03-08', 8.50, 8.50, 'Official close, rechecked');
+select is(tests.line_units(tests.key('f1') || ':r4'), 0.65359477::numeric, 'fix 4 to $8.50 adds 0.65359477 more, as revision 4');
+
+-- 4i. The books still add up, and nothing twice.
+create function tests.recon(p_name text) returns jsonb language sql as $$
+  select coalesce(jsonb_agg(p), '[]'::jsonb)
+    from jsonb_array_elements(public.reconcile_account((select acct from k where name = p_name), date '2028-03-22',
+                                                       date '2027-08-01', date '2027-08-01')) p
+   where p ->> 'code' in ('posting', 'worth', 'app_figures', 'fund_cost', 'negative', 'duplicate')
+     and p ->> 'message' <> 'A deposit line doesn''t match an approved request.';
+$$;
+select is(tests.recon('f1'), '[]'::jsonb, 'reconcile: four fixes of a buy check out');
+select is(tests.recon('f2'), '[]'::jsonb, '...two fixes of a sale by amount');
+select is(tests.recon('f3'), '[]'::jsonb, '...two fixes of a sale of everything');
+select is(tests.recon('f4'), '[]'::jsonb, '...two fixes of a dividend');
+select is(tests.recon('f5'), '[]'::jsonb, '...two fixes with dividends on added units');
+select is((select count(*)::int from public.parent_actions where action = 'correct_fund_price'
+            and details ->> 'fund_id' = 'dow' and details ->> 'price_date' = '2028-03-08'), 4, 'four fixes, four log rows');
+
+-- 4j. Fixes made before revisions are filled in from the parent log, checked against the ledger.
+-- f9: a fix as the old function left it: its units line and its log row, with no close_fix_lines row.
+select tests.clock('2028-03-22 21:30');
+insert into public.fund_prices (fund_id, price_date, close) values ('dow', '2028-03-15', 10.00);
+insert into t values ('f9', tests.trade((select acct from k where name = 'f9'), 'dow', '2028-03-15', 'buy', 10000, 10.00000000, 10.00));
+insert into t values ('f10', tests.trade((select acct from k where name = 'f10'), 'dow', '2028-03-15', 'buy', 5000, 5.00000000, 10.00));
+insert into public.transactions (account_id, vehicle, fund_id, type, amount_cents, units, posting_key, effective_at, note, corrects_id)
+values ((select acct from k where name = 'f9'), 'stock', 'dow', 'correction', 0, 1.11111112, tests.key('f9'), public.app_now(), 'old fix',
+        (select id from public.transactions where posting_key = 'trade:' || (select req from t where name = 'f9') || ':fund'));
+insert into public.parent_actions (done_by, action, summary, details)
+values ('00000000-0000-0000-0000-00000000000f', 'correct_fund_price', 'Fixed the Dow Jones close for Mar 15 (old fix).',
+        jsonb_build_object('fund_id', 'dow', 'price_date', '2028-03-15', 'adjustments', jsonb_build_array(jsonb_build_object(
+          'kind', 'buy', 'vehicle', 'stock', 'account_id', (select acct from k where name = 'f9'),
+          'request_id', (select req from t where name = 'f9'), 'extra_units', 1.11111112, 'cents', 0, 'interest_cents', 0,
+          'dividend_cents', 0, 'dividend_interest_cents', 0))));
+select is(private.close_fix_lines_backfill(), 1, 'the backfill fills in a fix made the old way');
+select results_eq($$select revision, kind, units from public.close_fix_lines where request_id = (select req from t where name = 'f9')$$,
+  $$values (1, 'buy', 1.11111112::numeric)$$, '...as revision 1, with its units');
+select is(private.close_fix_lines_backfill(), 0, '...and run again, adds nothing');
+-- f10: the log says 0.55 units, the ledger has 0.5: the backfill stops.
+insert into public.transactions (account_id, vehicle, fund_id, type, amount_cents, units, posting_key, effective_at, note, corrects_id)
+values ((select acct from k where name = 'f10'), 'stock', 'dow', 'correction', 0, 0.5, tests.key('f10'), public.app_now(), 'old fix',
+        (select id from public.transactions where posting_key = 'trade:' || (select req from t where name = 'f10') || ':fund'));
+insert into public.parent_actions (done_by, action, summary, details)
+values ('00000000-0000-0000-0000-00000000000f', 'correct_fund_price', 'Fixed the Dow Jones close for Mar 15 (old fix).',
+        jsonb_build_object('fund_id', 'dow', 'price_date', '2028-03-15', 'adjustments', jsonb_build_array(jsonb_build_object(
+          'kind', 'buy', 'vehicle', 'stock', 'account_id', (select acct from k where name = 'f10'),
+          'request_id', (select req from t where name = 'f10'), 'extra_units', 0.55))));
+select throws_like('select private.close_fix_lines_backfill()', 'close_fix_lines backfill: fix:close:dow:2028-03-15:% doesn''t match parent log row %',
+  'a log row that doesn''t match its ledger line stops the backfill');
+
+-- 4k. Permissions: append-only, and parent only.
+select throws_like($$update public.close_fix_lines set units = 9 where revision = 1$$, '%append-only%',
+  'close_fix_lines is append-only');
+select is(array(select r from unnest(array['anon', 'authenticated', 'service_role']) r
+                 where has_table_privilege(r, 'public.close_fix_lines', 'insert')), '{}'::text[],
+  'nobody writes close_fix_lines directly');
 
 select * from finish();
 rollback;
