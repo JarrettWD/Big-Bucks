@@ -1,6 +1,7 @@
 // Fix a close (the price fix, 2026-11): Dad picks a fund and day, sees the stored close, types the
 // official one and where it comes from, sees every trade and dividend that used it with its
-// adjustment (always in her favour, or no change), then says yes. The database does it all:
+// adjustment (always in her favour, or no change), types the close again (R2: a slip can't change
+// it), then says yes. The database does it all:
 // close_fix_preview only reads; correct_fund_price fixes, logs and tells each girl in one go.
 // Opened from the Dashboard (a price alert, or the link under alerts); ?fund=&date= fill it in.
 
@@ -25,6 +26,7 @@ export default function FixClose() {
   const [fund, setFund] = useState(search.get('fund') ?? '');
   const [day, setDay] = useState(search.get('date') ?? '');
   const [close, setClose] = useState('');
+  const [closeAgain, setCloseAgain] = useState('');
   const [source, setSource] = useState('');
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -85,7 +87,10 @@ export default function FixClose() {
   const base = chosen && stored?.scope === scope ? stored.data : null;
   const typed = closeOk && source.trim() !== '';
   const same = p !== null && p.new_close_words !== null && p.new_close_words === p.old_close_words;
-  const ready = typed && p !== null && current?.problem === null && !same;
+  const againTyped = closeAgain.trim() !== '';
+  const blocked = p?.blocked ?? null;
+  const ready =
+    typed && againTyped && p !== null && current?.problem === null && !same && blocked === null;
   const problem = failed ?? current?.problem ?? null;
 
   const save = async () => {
@@ -96,6 +101,7 @@ export default function FixClose() {
       p_fund_id: fund,
       p_date: day,
       p_close: cleanClose(close),
+      p_close_again: cleanClose(closeAgain),
       p_note: source,
     });
     setSaving(false);
@@ -105,6 +111,7 @@ export default function FixClose() {
     }
     setDone(TEXT.done(p.fund_name, p.day_words, price2(p.new_close_words) ?? cleanClose(close)));
     setClose('');
+    setCloseAgain('');
     setSource('');
     setVersion((v) => v + 1);
   };
@@ -188,6 +195,22 @@ export default function FixClose() {
             <p id={`${id}-close-help`} className="set__muted">
               {close.trim() !== '' && !closeOk ? TEXT.officialBad : TEXT.officialHelp}
             </p>
+            <label htmlFor={`${id}-again`}>{TEXT.again}</label>
+            <input
+              id={`${id}-again`}
+              inputMode="decimal"
+              autoComplete="off"
+              value={closeAgain}
+              disabled={saving}
+              aria-describedby={`${id}-again-help`}
+              onChange={(e) => {
+                setCloseAgain(e.target.value);
+                reset();
+              }}
+            />
+            <p id={`${id}-again-help`} className="set__muted">
+              {TEXT.againHelp}
+            </p>
             <label htmlFor={`${id}-source`}>{TEXT.source}</label>
             <input
               id={`${id}-source`}
@@ -228,6 +251,11 @@ export default function FixClose() {
                   {p.fund_name}, {p.day_words}: {price2(p.old_close_words)} →{' '}
                   {price2(p.new_close_words)}
                 </p>
+                {blocked && (
+                  <p className="set__error" role="alert">
+                    {blocked}
+                  </p>
+                )}
                 {p.adjustments.length === 0 ? (
                   <p className="set__muted">{TEXT.nothingUsed}</p>
                 ) : (

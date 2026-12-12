@@ -98,12 +98,12 @@ values ('dow', '2028-03-02', 500.00, 500.00, 'Confirmed', '00000000-0000-0000-00
 -- Dad fixes the closes.
 select tests.clock('2028-03-16 12:00');
 select tests.as_parent();
-select public.correct_fund_price('nasdaq100', date '2028-03-06', 647.05, 'Official close');
-select public.correct_fund_price('dow', date '2028-03-08', 523.33, 'Official close');
-select public.correct_fund_price('tsx', date '2028-03-09', 56.75, 'Official close');
-select public.correct_fund_price('tsx', date '2028-03-10', 56.75, 'Official close');
-select public.correct_fund_price('nasdaq100', date '2028-03-13', 605.00, 'Official close');
-select public.correct_fund_price('tsx', date '2028-03-14', 57.00, 'Official close');
+select public.correct_fund_price('nasdaq100', date '2028-03-06', 647.05, 647.05, 'Official close');
+select public.correct_fund_price('dow', date '2028-03-08', 523.33, 523.33, 'Official close');
+select public.correct_fund_price('tsx', date '2028-03-09', 56.75, 56.75, 'Official close');
+select public.correct_fund_price('tsx', date '2028-03-10', 56.75, 56.75, 'Official close');
+select public.correct_fund_price('nasdaq100', date '2028-03-13', 605.00, 605.00, 'Official close');
+select public.correct_fund_price('tsx', date '2028-03-14', 57.00, 57.00, 'Official close');
 create temp table lines_before as select count(*)::int as n from public.transactions;
 
 -- 1. A fixed buy: the fixed close, her units with the added ones, what she paid --------------------------

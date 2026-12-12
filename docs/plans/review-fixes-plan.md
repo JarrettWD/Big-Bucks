@@ -1,6 +1,6 @@
 # Review fixes plan: the must-fix list for Jan 2 (for Dad's review)
 
-Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 (with the Dashboard's Cancel button), R3, R4 and R5 are built (Dec 8), and R6 (Dec 9); results under each.** Moose approved R3–R5 (Dec 9). R2's detailed plan is `docs/plans/r2-build-plan.md`, waiting for Dad and Moose. Written 2026-12-08 on `block-2`.
+Status: **order approved (Dec 8, Moose's answers through Dad, below).** **R1 (with the Dashboard's Cancel button), R3, R4 and R5 are built (Dec 8), and R6 (Dec 9); results under each.** Moose approved R3–R5 (Dec 9). R2's detailed plan, `docs/plans/r2-build-plan.md`, approved Dec 11; **R2 Half A built (Dec 11)**: results in PROGRESS. Written 2026-12-08 on `block-2`.
 
 ## Decisions (Dec 8, Moose's answers)
 

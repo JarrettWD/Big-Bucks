@@ -66,7 +66,7 @@ select is(tests.big('tsx', '2028-03-01'), '[{"d": "2028-03-03", "pct": 3.0}]'::j
 
 -- 4. A close fixed later fixes its big days by itself ---------------------------------------------
 select tests.clock('2028-03-21 12:00');
-select public.correct_fund_price('nasdaq100', date '2028-03-02', 98.50, 'Official close');
+select public.correct_fund_price('nasdaq100', date '2028-03-02', 98.50, 98.50, 'Official close');
 select is(tests.big('nasdaq100', '2028-03-01'),
   '[{"d": "2028-03-03", "pct": -3.1}, {"d": "2028-03-06", "pct": 3.1}, {"d": "2028-03-07", "pct": 2.0}]'::jsonb,
   'after the fix (−1.5%), Mar 2 is gone and Mar 3 becomes a big drop from the fixed close');

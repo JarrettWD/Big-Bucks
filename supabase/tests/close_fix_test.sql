@@ -155,7 +155,7 @@ select is((select count(*)::int from public.transactions where posting_key like 
 
 -- 2. #35: a buy at a close that was too high gets its missing units, at no cost --------------------
 
-select public.correct_fund_price('nasdaq100', date '2028-03-06', 647.05, 'Official close, Invesco / Yahoo Finance');
+select public.correct_fund_price('nasdaq100', date '2028-03-06', 647.05, 647.05, 'Official close, Invesco / Yahoo Finance');
 select is(tests.units((select acct from k where name = 'a'), 'nasdaq100'), 0.01545476::numeric,
   '#35: she now has the units $10.00 buys at the right close');
 select is((select amount_cents from public.transactions where posting_key = 'fix:close:nasdaq100:2028-03-06:'
@@ -173,18 +173,18 @@ select is((select count(*)::int from public.parent_actions where action = 'corre
              and details ->> 'fund_id' = 'nasdaq100' and details ->> 'price_date' = '2028-03-06'), 1, 'logged once');
 select ok((select summary from public.parent_actions where action = 'correct_fund_price' order by id desc limit 1)
             like 'Fixed the Nasdaq-100 close for Mar 6: $648.5800 → $647.0500%1 trade corrected%', '...in Dad''s words');
-select is(tests.err($$select public.correct_fund_price('nasdaq100', date '2028-03-06', 647.05, 'again')$$),
+select is(tests.err($$select public.correct_fund_price('nasdaq100', date '2028-03-06', 647.05, 647.05, 'again')$$),
   'That''s the close already stored, and it''s already final.', 'fixing it again is refused: nothing twice');
 
 -- 3. #17 and #37: worth less than 1¢ --------------------------------------------------------------
 
-select public.correct_fund_price('dow', date '2028-03-07', 518.92, 'Official close');
+select public.correct_fund_price('dow', date '2028-03-07', 518.92, 518.92, 'Official close');
 select is(tests.units((select acct from k where name = 'b'), 'dow'), 0.01927080::numeric,
   '#17: $10.00 ÷ $518.92 = 0.019270793, rounded up to 0.01927080 (+0.00000371)');
 select is((tests.notice((select acct from k where name = 'b'))).body,
   'The Dow Jones fund''s Mar 7 close was really $518.92, not $519.02, so your buy should have got a little more. We added the missing bit — worth less than 1¢. A fix like this can only add, never take away.',
   '...worth less than 1¢');
-select public.correct_fund_price('dow', date '2028-03-08', 523.33, 'Official close');
+select public.correct_fund_price('dow', date '2028-03-08', 523.33, 523.33, 'Official close');
 select is(tests.units((select acct from k where name = 'c'), 'dow'), 0.01910841::numeric,
   '#37: $10.00 ÷ $523.33 = 0.019108402, rounded up to 0.01910841 (+0.00000110)');
 select ok((tests.notice((select acct from k where name = 'c'))).body like '%worth less than 1¢%', '...worth less than 1¢');
@@ -196,7 +196,7 @@ select is((select p -> 'adjustments' -> 0 ->> 'kind' from pd), 'sale', 'a sale b
 select is((select p -> 'adjustments' -> 0 ->> 'should_units' from pd), '0.17621145',
   'at $56.75 her $10.00 needed 0.17621145 units (10 ÷ 56.75 = 0.176211453, rounded down)');
 select is((select p -> 'adjustments' -> 0 ->> 'extra_units' from pd), '0.00015539', '...she gave up 0.17636684: 0.00015539 too many');
-select public.correct_fund_price('tsx', date '2028-03-09', 56.75, 'Official close');
+select public.correct_fund_price('tsx', date '2028-03-09', 56.75, 56.75, 'Official close');
 select is(tests.units((select acct from k where name = 'd'), 'tsx'), 0.22378855::numeric,
   'the 0.00015539 units come back (0.4 − 0.17621145 = 0.22378855)');
 select is((select amount_cents from public.transactions where posting_key = 'fix:close:tsx:2028-03-09:'
@@ -215,7 +215,7 @@ select is((select p -> 'adjustments' -> 0 ->> 'kind' from pe), 'sale_all', 'a sa
 select is((select p -> 'adjustments' -> 0 ->> 'cents' from pe), '5', '1 unit × $56.75 = $56.75: 5¢ missing');
 select is((select p -> 'adjustments' -> 0 ->> 'interest_cents' from pe), '1',
   '...plus the savings interest 5¢ would have earned Mar 10 to Mar 16, rounded up: 1¢');
-select public.correct_fund_price('tsx', date '2028-03-10', 56.75, 'Official close');
+select public.correct_fund_price('tsx', date '2028-03-10', 56.75, 56.75, 'Official close');
 select is((select amount_cents from public.transactions where posting_key = 'fix:close:tsx:2028-03-10:'
              || (select req from t where name = 'e')), 6::bigint, 'one savings correction of 6¢');
 select is((select vehicle::text || ' ' || type::text || ' ' || coalesce(counts_as, '') from public.transactions
@@ -230,7 +230,7 @@ select is((tests.notice((select acct from k where name = 'e'))).body,
 create temp table pf as select public.close_fix_preview('nasdaq100', date '2028-03-13', 605.00) as p;
 select is((select p -> 'adjustments' -> 0 ->> 'kind' from pf), 'no_change', 'a buy at a close that was too low');
 select is((select p -> 'adjustments' -> 0 ->> 'words' from pf), 'No change: this one was in her favour.', '...said in the preview');
-select public.correct_fund_price('nasdaq100', date '2028-03-13', 605.00, 'Official close');
+select public.correct_fund_price('nasdaq100', date '2028-03-13', 605.00, 605.00, 'Official close');
 select is(tests.units((select acct from k where name = 'f'), 'nasdaq100'), 0.01666667::numeric, 'nothing taken back');
 select is((select count(*)::int from public.notifications where account_id = (select acct from k where name = 'f')
             and type = 'correction'), 0, '...and no notice');
@@ -239,7 +239,7 @@ select ok((select summary from public.parent_actions where action = 'correct_fun
 
 -- 7. A close no trade used: corrected, nothing else ----------------------------------------------------
 
-select public.correct_fund_price('dow', date '2028-03-02', 499.50, 'Official close');
+select public.correct_fund_price('dow', date '2028-03-02', 499.50, 499.50, 'Official close');
 select is((select close from public.fund_prices where fund_id = 'dow' and price_date = '2028-03-02'), 499.50::numeric,
   'a close with no trade is corrected');
 select is((select count(*)::int from public.transactions where posting_key like 'fix:close:dow:2028-03-02%'), 0,
@@ -255,7 +255,7 @@ values ((select acct from k where name = 'g'), 'savings', 'dow', 'dividend', 180
         'dividend:2028Q1:dow:' || (select acct from k where name = 'g'), public.edmonton_start(date '2028-01-03'), 'test');
 create temp table pg as select public.close_fix_preview('dow', date '2027-12-31', 401.00) as p;
 select is((select p -> 'adjustments' -> 0 ->> 'kind' from pg), 'dividend', 'the preview finds the dividend paid from that close');
-select public.correct_fund_price('dow', date '2027-12-31', 401.00, 'Official close');
+select public.correct_fund_price('dow', date '2027-12-31', 401.00, 401.00, 'Official close');
 select is((select amount_cents from public.transactions where posting_key = 'fix:close:dow:2027-12-31:dividend:'
              || (select acct from k where name = 'g')), 2::bigint, 'the missing 1¢ and its interest: 2¢');
 select is((tests.notice((select acct from k where name = 'g'))).body,
@@ -280,7 +280,7 @@ select is((select p -> 'adjustments' -> 0 ->> 'extra_units' from ph), '2.0000000
 select is((select p -> 'adjustments' -> 0 ->> 'dividend_cents' from ph), '24',
   'the dividend those 2 units would have earned in Q4: 24¢');
 select is((select p -> 'adjustments' -> 0 ->> 'dividend_interest_cents' from ph), '1', '...plus its interest: 1¢');
-select public.correct_fund_price('tsx', date '2027-12-01', 50.00, 'Official close');
+select public.correct_fund_price('tsx', date '2027-12-01', 50.00, 50.00, 'Official close');
 select is(tests.units((select acct from k where name = 'h'), 'tsx'), 12.00000000::numeric, 'the 2 units are added');
 select is((select amount_cents from public.transactions where posting_key = 'fix:close:tsx:2027-12-01:'
              || (select req from t where name = 'h') || ':dividends'), 25::bigint, 'one savings correction of 25¢');

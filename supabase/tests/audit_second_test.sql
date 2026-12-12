@@ -256,12 +256,12 @@ select tests.clock('2026-11-02 18:00');
 select tests.price('dow', '2026-11-02', 500, tests.edm('2026-11-02 13:00'));
 select is(public.final_close('dow', '2026-11-02'), null::numeric, 'a close fetched at 1:00 pm isn''t final');
 select tests.as_parent();
-select lives_ok($$select public.correct_fund_price('dow', '2026-11-02', 500, 'Checked against the exchange')$$,
+select lives_ok($$select public.correct_fund_price('dow', '2026-11-02', 500, 500, 'Checked against the exchange')$$,
   'Dad confirms the same value');
 select is(public.final_close('dow', '2026-11-02'), 500::numeric, 'now it''s final');
 select is((select summary from public.parent_actions where action = 'correct_fund_price' order by id desc limit 1),
   'Confirmed the Dow Jones close for Nov 2: $500.0000 → $500.0000.', 'logged as a confirmation');
-select is(tests.err($$select public.correct_fund_price('dow', '2026-11-02', 500, 'Again')$$),
+select is(tests.err($$select public.correct_fund_price('dow', '2026-11-02', 500, 500, 'Again')$$),
   'That''s the close already stored, and it''s already final.', 'confirming a final close again is refused');
 
 -- An unexpected early close.

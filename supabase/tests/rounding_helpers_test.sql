@@ -1,14 +1,13 @@
 -- R6, T2: known-answer tests for the small money helpers, called directly (CLAUDE.md rule 9).
 -- Until now they were only tested through the actions that use them.
 --   * round_up_units / round_down_units at the 8th decimal: exact, just over, just under, negative;
---   * ceil_div: exact, rounding up, zero, negative numerators (every caller divides by a positive
---     number: 4 × days × den);
+--   * ceil_div: exact, rounding up, zero, negative numerators; a zero or negative divisor is refused;
 --   * gic_interest_cents for every term, and gic_interest_so_far_cents across Feb 29;
 --   * late_interest_exact across a savings rate change and a leap year;
 --   * close_fix_adjustments: a buy, a sale by amount, a sale of everything, a dividend, and no change.
 -- Dates are 2028–29, past anything the local demo or end-to-end runs store.
 begin;
-select plan(53);
+select plan(54);
 
 create schema tests;
 create function tests.clock(p_at text) returns void language sql as $$
@@ -41,10 +40,13 @@ select is(public.ceil_div(-6, 2), -3::bigint, 'ceil_div: a negative exact divisi
 -- A dividend: 1 unit held all 92 days at $50.00 and 2.8%: 1 × 92 × 50 × 2.8 ÷ (4 × 92) = 35¢ exactly.
 select is(public.ceil_div(92 * 50.00 * 2.8, 4 * 92), 35::bigint, 'ceil_div: a dividend that comes out exact');
 select is(public.ceil_div(31 * 50.00 * 2.8, 4 * 92), 12::bigint, '...and one that rounds up (11.79¢ → 12¢)');
--- No caller divides by a negative number. If one ever did, ceil_div would round the wrong way.
-select todo('ceil_div with a negative divisor rounds the wrong way; no caller passes one (R6 report, Dec 9)', 2);
-select is(public.ceil_div(7, -2), -3::bigint, 'ceil_div: a negative divisor (7 ÷ -2 = -3.5 → -3)');
-select is(public.ceil_div(-7, -2), 4::bigint, 'ceil_div: both negative (-7 ÷ -2 = 3.5 → 4)');
+-- Every caller divides by a positive number (4 × days × den). A zero or negative divisor would round
+-- the wrong way or crash, so ceil_div refuses one in plain words (Dad, Dec 11).
+select throws_ok('select public.ceil_div(7, -2)', 'P0001', 'ceil_div needs a divisor above zero (got -2).',
+  'ceil_div: a negative divisor is refused');
+select throws_ok('select public.ceil_div(7, 0)', 'P0001', 'ceil_div needs a divisor above zero (got 0).',
+  'ceil_div: a zero divisor is refused');
+select is(public.ceil_div(7, null), null::bigint, 'ceil_div: a missing divisor still gives nothing, as before');
 
 -- 3. GIC interest ------------------------------------------------------------------------------------
 

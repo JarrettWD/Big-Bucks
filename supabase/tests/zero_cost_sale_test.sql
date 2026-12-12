@@ -170,7 +170,7 @@ select tests.trade(tests.acct('kid_zero'), 'tsx', '2028-03-01', 'buy', 5000, 1.0
 select tests.trade(tests.acct('kid_zero'), 'tsx', '2028-03-03', 'sell', 5670, 1.00000000, 56.70, 5000, true);
 
 select tests.as_parent();
-select lives_ok($$select public.correct_fund_price('tsx', '2028-03-01', 40.00, 'test: the real close')$$,
+select lives_ok($$select public.correct_fund_price('tsx', '2028-03-01', 40.00, 40.00, 'test: the real close')$$,
   'Dad fixes Mar 1''s close from $50.00 to $40.00');
 select tests.nobody();
 select is(tests.units(tests.acct('kid_zero'), 'tsx'), 0.25000000::numeric, 'the fix added 0.25 units to her sold-out holding');

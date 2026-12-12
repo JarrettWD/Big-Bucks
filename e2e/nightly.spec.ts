@@ -654,9 +654,35 @@ test('Fix a close: the preview lists her buy, and Yes adds her missing units', a
     // The stored close stays shown while typing, to the cent or more: the made-up local prices
     // have 4 decimals, and the screen never rounds one away.
     await expect(page.getByText(/^Stored close for .*: \$\d[\d,]*\.\d{2,8} \(/)).toBeVisible();
-    await page.getByLabel('Where it comes from').fill('Test: the exchange’s closing price');
+    // Short enough to show whole in its box on a small phone: a longer note scrolls inside the box,
+    // which the layout check below would count as cut off.
+    await page.getByLabel('Where it comes from').fill('Test: TSX official close');
     await expect(page.getByText(/^Robin’s buy: Adds 0\.\d{8} units, worth/)).toBeVisible();
-    await page.getByRole('button', { name: 'Yes, fix the close' }).click();
+    // R2 (Dec 11): the close is typed twice. Yes waits for it, and a mismatch saves nothing.
+    const yes = page.getByRole('button', { name: 'Yes, fix the close' });
+    await expect(yes).toBeDisabled();
+    const again = page.getByLabel('Type the close again');
+    await again.fill((lower + 1).toFixed(2));
+    await yes.click();
+    await expect(page.getByRole('alert')).toHaveText(
+      "The two closes don't match, so nothing was saved. Type it again carefully.",
+    );
+    const [{ n }] = await withDb((db) =>
+      db.q<{ n: string }>(
+        `select count(*)::text as n from public.transactions where posting_key like 'fix:close:tsx:' || $1 || ':%'`,
+        [snapDay],
+      ),
+    );
+    expect(n, 'the mismatch saved nothing').toBe('0');
+    // Both boxes, side by side with their labels, fit at a small phone, a tablet and a desktop.
+    for (const size of SIZES.filter((s) =>
+      ['small-phone', 'tablet-portrait', 'desktop'].includes(s.name),
+    )) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      expect(await layoutProblems(page), `Fix a close at ${size.name}`).toEqual([]);
+    }
+    await again.fill(lower.toFixed(2));
+    await yes.click();
     await expect(page.getByText(/^Done\. The TSX close for /)).toBeVisible();
 
     const [fix] = await withDb((db) =>

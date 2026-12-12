@@ -254,7 +254,7 @@ export async function buildHistory(
       await db.setClock(at(day, '12:00'));
       const r = await db.call(
         dadWho,
-        `select public.correct_fund_price('tsx', $1::date, $2::numeric, 'Official close (test)')`,
+        `select public.correct_fund_price('tsx', $1::date, $2::numeric, $2::numeric, 'Official close (test)')`,
         [prev.d, fixed],
       );
       if (r.ok) fixes++;

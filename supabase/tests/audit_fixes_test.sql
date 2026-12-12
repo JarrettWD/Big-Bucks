@@ -327,12 +327,12 @@ select is((tests.trade('kid_c', 'nasdaq100')).status::text, 'pending', '...and t
 select is(public.final_close('nasdaq100', '2026-12-16'), null::numeric, 'final_close() doesn''t count it');
 select tests.clock('2026-12-16 17:00');
 select tests.as_kid('kid_c');
-select is(tests.err($$select public.correct_fund_price('nasdaq100', '2026-12-16', 102, 'From the exchange')$$),
+select is(tests.err($$select public.correct_fund_price('nasdaq100', '2026-12-16', 102, 102, 'From the exchange')$$),
   'Only a parent signed in with the second step (the authenticator code) can do this.', 'only Dad can fix a close');
 select tests.as_parent();
-select is(tests.err($$select public.correct_fund_price('nasdaq100', '2026-12-16', 102, ' ')$$),
+select is(tests.err($$select public.correct_fund_price('nasdaq100', '2026-12-16', 102, 102, ' ')$$),
   'Say where the right close comes from, so the fix explains itself.', 'a fix needs a reason');
-select lives_ok($$select public.correct_fund_price('nasdaq100', '2026-12-16', 102, 'From the exchange''s closing price')$$,
+select lives_ok($$select public.correct_fund_price('nasdaq100', '2026-12-16', 102, 102, 'From the exchange''s closing price')$$,
   'Dad types in the real close from the exchange');
 select results_eq(
   $$select old_close, new_close, note from public.fund_price_corrections$$,
@@ -342,7 +342,7 @@ select is((select summary from public.parent_actions where action = 'correct_fun
 select is(tests.night('2026-12-16'), 'ok', 'the run carries on');
 select is(tests.units('kid_c', 'nasdaq100'), 1.98039216, 'the buy settled at $102: $100 ÷ 102 = 0.98039216 units (rounded up)');
 select tests.as_parent();
-select is(tests.err($$select public.correct_fund_price('nasdaq100', '2026-12-16', 103, 'Again')$$),
+select is(tests.err($$select public.correct_fund_price('nasdaq100', '2026-12-16', 103, 103, 'Again')$$),
   null::text,
   'since the price fix a close a trade settled at can be fixed: her buy at $102 was already in her favour at $103, so nothing changes for her');
 select is(tests.units('kid_c', 'nasdaq100'), 1.98039216, '...nothing taken back');
@@ -397,10 +397,10 @@ select is(
   (select count(*)::int from generate_series(date '2026-10-05', date '2027-01-06', interval '1 day') d
     where public.reconcile(d::date) ->> 'status' <> 'ok'),
   0, 'the nightly reconciliation finds nothing wrong on any day, the late days included');
-select is(tests.err($$select public.correct_fund_price('dow', '2026-12-31', 251, 'x')$$),
+select is(tests.err($$select public.correct_fund_price('dow', '2026-12-31', 251, 251, 'x')$$),
   'Only a parent signed in with the second step (the authenticator code) can do this.', 'a server can''t fix a close either');
 select tests.as_parent();
-select is(tests.err($$select public.correct_fund_price('dow', '2026-12-31', 251, 'Typo')$$),
+select is(tests.err($$select public.correct_fund_price('dow', '2026-12-31', 251, 251, 'Typo')$$),
   null::text,
   'since the price fix a close a dividend was paid from can be fixed (close_fix_test.sql has the known answers)');
 select ok((select summary from public.parent_actions where action = 'correct_fund_price' order by id desc limit 1)

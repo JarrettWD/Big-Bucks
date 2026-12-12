@@ -27,7 +27,7 @@ export async function layoutProblems(page: Page): Promise<Problem[]> {
     const problems: { what: string; where: string }[] = [];
     const vw = document.documentElement.clientWidth;
     const label = (el: Element) =>
-      `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
+      `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${[...el.classList].join('.')} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);

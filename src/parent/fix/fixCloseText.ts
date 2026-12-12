@@ -19,6 +19,8 @@ export interface ClosePreview {
   fetched_words: string;
   final: boolean;
   new_close_words: string | null;
+  /** Why this fix can't be saved yet (R2 Half A: a second fix of a close), or null. */
+  blocked?: string | null;
   adjustments: CloseAdjustment[];
 }
 
@@ -41,6 +43,8 @@ export const TEXT = {
   officialHelp: 'Type it exactly as published, for example 647.05.',
   officialBad:
     'That doesn’t look like a price. Type numbers only, with at most 2 after the dot, for example 647.05.',
+  again: 'Type the close again',
+  againHelp: 'The same close, typed a second time, so a slip can’t change it.',
   source: 'Where it comes from',
   sourceHelp: 'For example "Yahoo Finance daily history, checked Nov 21". It goes in the log.',
   checking: 'Checking…',

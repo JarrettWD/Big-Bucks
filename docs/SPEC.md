@@ -652,3 +652,6 @@ These tables and fields add to the Data model section:
   - The app reads none of these tables directly, and a column added to them later stays hidden from signed-in callers until a migration grants it (`hidden_columns_test.sql`).
 - **Lockouts and Unlock (R4)** are in the kid-login paragraph above.
 - **Stuck trades (R1), and an alert the same evening when a nightly job fails (R3):** see the plan, sections R1 and R3.
+- **Fixing a close (R2; `docs/plans/r2-build-plan.md`, decided Dec 11).**
+  - **Half A:** Dad types the close twice; a missing repeat or a mismatch is refused before anything changes. Anything unexpected while fixing comes back as "This fix couldn't be saved. Nothing changed. Ask Buck." with the fund and day, and nothing is saved; his own plain refusals keep their words.
+  - **`ceil_div`** (dividend rounding) refuses a zero or negative divisor (R6's finding; no caller passes one).
