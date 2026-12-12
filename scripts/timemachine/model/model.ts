@@ -280,6 +280,8 @@ export class Model {
     day: Day;
     postedAt: Moment;
     cents: bigint;
+    /** What she has had for it so far: the dividend, plus what fixes added (F5). */
+    had: bigint;
   }[] = [];
   readonly postings: Posting[] = [];
   readonly dayFigures = new Map<string, DayFigures>(); // `${kid}|${day}`
@@ -831,6 +833,7 @@ export class Model {
                 day,
                 postedAt: run,
                 cents,
+                had: cents,
               });
             },
           });
@@ -1272,10 +1275,11 @@ export class Model {
    * Fix a close (R2), worked out here from the rules, not from the database's code:
    *  - each buy that settled at the close should have got amount ÷ close units, rounded up to 8
    *    places; whatever she and earlier fixes of this close don't have yet is added now, at no cost;
-   *  - those units would have earned dividends already paid: each such dividend is worked out again
-   *    with them, counted from the trade (and with units earlier fixes added after it was paid), less
-   *    what she has had for it; the difference, with its savings interest from the day the dividend
-   *    was paid to yesterday, each rounded up, goes into savings now;
+   *  - those units would have earned dividends already paid: each such dividend is worked out as one
+   *    correct history would pay it, with every unit she should have held (fixes' units counted from
+   *    their trade), less everything she has had for it (the dividend and what fixes added); the
+   *    difference, with its savings interest from the day the dividend was paid to yesterday, each
+   *    rounded up, goes into savings now (Fable review 3, F5);
    *  - on later dividends the added units count from the trade day (divUnitsAt);
    *  - the corrected close is stored, so that day's value in the graphs uses it.
    * The scenario fixes only a close that buys settled at, and not a quarter's last: sales and a
@@ -1304,25 +1308,18 @@ export class Model {
       let money = 0n;
       for (const v of this.paidDividends) {
         if (v.kid !== r.kid || v.fund !== fund || addDays(v.qStart, -1) < day) continue;
-        // Units this request's earlier fixes added after the dividend was paid: it didn't count them,
-        // but those fixes already added what they'd have earned.
-        const after = sumQ(
-          k.unitChanges
-            .filter((u) => u.fixOf === r.label && u.postedAt! > v.postedAt)
-            .map((u) => u.units),
-        );
-        const amount = (plus: Q): bigint => {
-          let unitDays = Q.ZERO;
-          for (let x = v.qFrom; x < v.qStart; x = addDays(x, 1)) {
-            let u = this.divUnitsAt(r.kid, fund, at(x, '23:59'), v.postedAt);
-            if (x >= day) u = u.add(plus);
-            unitDays = unitDays.add(u);
-          }
-          return unitDays.div(Q.of(v.qDays)).mul(v.close).mul(v.yld).div(Q.of(4)).ceil();
-        };
-        const had = after.sign() > 0 ? amount(after) : v.cents;
-        const miss = amount(after.add(extra)) - had;
+        // One correct history: every unit she holds now or should have held (every fix so far counted
+        // from its trade, as of now), plus this fix's units from the trade day.
+        let unitDays = Q.ZERO;
+        for (let x = v.qFrom; x < v.qStart; x = addDays(x, 1)) {
+          let u = this.divUnitsAt(r.kid, fund, at(x, '23:59'), t);
+          if (x >= day) u = u.add(extra);
+          unitDays = unitDays.add(u);
+        }
+        const target = unitDays.div(Q.of(v.qDays)).mul(v.close).mul(v.yld).div(Q.of(4)).ceil();
+        const miss = target - v.had;
         if (miss <= 0n) continue;
+        v.had += miss;
         money += miss + this.lateInterest(miss, v.day, today);
       }
       k.unitChanges.push({

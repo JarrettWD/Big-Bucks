@@ -1,7 +1,8 @@
 // R1 (review fixes, docs/plans/review-fixes-plan.md) against the LOCAL Supabase: a trade that
 // couldn't settle shows on Dad's Dashboard with the kid, the fund and the reason, and Dad cancels it
 // there with a reason she reads. Afterwards her hold is released, she has a notice with his reason,
-// the alert is cleared (resolved, like a trade that settles), and the parent log has one row.
+// the alert is cleared (resolved, like a trade that settles), and the parent log has one row. Before
+// that, Acknowledge is refused while the trade waits (Fable review 3, F1).
 //
 // How settlement records a stuck trade is tested in supabase/tests/stuck_trade_test.sql. Here the
 // stuck trade is planted directly (a pending Dow buy for Robin, recorded with record_stuck_trade),
@@ -50,6 +51,25 @@ test('Dad cancels a stuck trade from the Dashboard', async ({ page }) => {
   await expect(item).toContainText('Robin');
   await expect(item).toContainText('Dow Jones');
   await expect(item).toContainText('savings has less than the $50.00 held for this buy');
+
+  // Fable review 3, F1: while the trade waits, its alert can't be acknowledged (that would take the
+  // Cancel button away for good). Dad is told, in plain words, and the alert stays.
+  await item.getByRole('button', { name: 'Acknowledge' }).click();
+  const ack = item.getByRole('group', { name: 'Mark this alert as dealt with?' });
+  await ack.getByRole('button', { name: 'Yes, mark it dealt with' }).click();
+  await expect(ack.getByRole('alert')).toHaveText(
+    'This trade is still waiting. Cancel the trade or let it settle first.',
+  );
+  await ack.getByRole('button', { name: 'Back' }).click();
+  await expect(item.getByRole('button', { name: 'Cancel this trade' })).toBeVisible();
+  const [still] = await withDb((db) =>
+    db.q<{ open: boolean }>(
+      `select bool_and(al.resolved_at is null) as open from public.alerts al
+        where al.kind::text = 'trade_failed' and al.details ->> 'request_id' = $1`,
+      [planted.id],
+    ),
+  );
+  expect(still.open, 'the alert is still open').toBe(true);
 
   // Cancel → the reason (she sees it) → confirm.
   await item.getByRole('button', { name: 'Cancel this trade' }).click();

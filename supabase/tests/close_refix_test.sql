@@ -10,7 +10,7 @@
 --   * fixes made before revisions are filled in from the parent log, checked against the ledger.
 -- Known answers are dated 2028–29, past anything the local demo or end-to-end runs store.
 begin;
-select plan(73);
+select plan(83);
 
 create schema tests;
 create function tests.clock(p_at text) returns void language sql as $$
@@ -173,6 +173,22 @@ select is(tests.err_detail($$select public.correct_fund_price('dow', date '2028-
   '23514: planted check failure', '...and the database''s own words are kept in the detail, for Buck');
 select is(tests.footprint(), (select f from before), '...and nothing changed: no line, notice, close or log row');
 drop trigger planted on public.transactions;
+-- F6 (Fable review 3): a refusal written for Buck, not Dad, also comes back in plain words.
+create function tests.planted_words() returns trigger language plpgsql as $$
+begin
+  if new.posting_key like 'fix:close:%' then
+    raise exception 'ceil_div needs a divisor above zero (got 0).';
+  end if;
+  return new;
+end;
+$$;
+create trigger planted_words before insert on public.transactions for each row execute function tests.planted_words();
+select is(tests.err($$select public.correct_fund_price('dow', date '2028-03-02', 19.00, 19.00, 'Official close')$$),
+  'This fix couldn''t be saved. Nothing changed. Ask Buck. (The Dow Jones fund, Mar 2.)',
+  'a refusal written for Buck comes back in plain words too (F6)');
+select is(tests.err_detail($$select public.correct_fund_price('dow', date '2028-03-02', 19.00, 19.00, 'Official close')$$),
+  'P0001: ceil_div needs a divisor above zero (got 0).', '...with its words kept in the detail');
+drop trigger planted_words on public.transactions;
 select lives_ok($$select public.correct_fund_price('dow', date '2028-03-02', 19.00, 19.00, 'Official close')$$,
   'with the fault gone, the same fix goes through');
 select is(tests.units((select acct from k where name = 'b'), 'dow'), 5.26315790::numeric,
@@ -422,6 +438,70 @@ select throws_like($$update public.close_fix_lines set units = 9 where revision 
 select is(array(select r from unnest(array['anon', 'authenticated', 'service_role']) r
                  where has_table_privilege(r, 'public.close_fix_lines', 'insert')), '{}'::text[],
   'nobody writes close_fix_lines directly');
+
+-- 4l. Fable review 3, test gaps 4 and 5 ---------------------------------------------------------------
+-- Gap 4, g4: a sale by amount with other trades before and after it. 1 unit at $10.00 (Mar 17) and 2.5
+-- at $8.00 (Mar 20); a $10.00 sale at a stored $10.00 on Mar 21 (1 unit); then 1 more unit at $10.00
+-- (Mar 22). Fix 1 to $11.00: 10 ÷ 11 = 0.90909090, so 0.09090910 back; fix 2 to $12.00: 0.83333333, so
+-- 0.07575757 more back. 1 + 2.5 − 0.83333333 + 1 = 3.66666667 units.
+-- Gap 4, g6: a Sell all after two buys. 1 unit at $10.00 and 2.5 at $8.00; all 3.5 sold at a stored
+-- $10.00 on Mar 23 for $35.00. Fix 1 to $10.50: $36.75, so $1.75 missing; fix 2 to $11.00: $38.50, so
+-- $1.75 more, never the first $1.75 again.
+-- Gap 5, g5: a trade that settles after its close was already fixed once. Mar 17's Dow close is fixed
+-- from $10.00 to $9.00 with no trade at it; then a stuck $100.00 buy settles at its own close as it is
+-- now, $9.00: 11.11111112 units. Fix 2 to $8.50: 100 ÷ 8.50 = 11.76470589, so 0.65359477 more, the last
+-- difference only.
+select tests.clock('2028-03-24 21:30');
+do $$
+declare v_n text; v_id uuid;
+begin
+  foreach v_n in array array['g4', 'g5', 'g6'] loop
+    insert into public.accounts (name, is_test) values ('Test refix ' || v_n, true) returning id into v_id;
+    insert into k values (v_n, v_id);
+  end loop;
+end;
+$$;
+insert into public.transactions (account_id, vehicle, type, amount_cents, effective_at, note)
+select acct, 'savings', 'deposit', 100000, public.edmonton_at('2028-03-16 10:00'), 'test' from k where name like 'g%';
+insert into public.fund_prices (fund_id, price_date, close) values
+  ('nasdaq100', '2028-03-17', 10.00), ('nasdaq100', '2028-03-20', 8.00), ('nasdaq100', '2028-03-21', 10.00),
+  ('nasdaq100', '2028-03-22', 10.00), ('nasdaq100', '2028-03-23', 10.00), ('dow', '2028-03-17', 10.00);
+select tests.trade((select acct from k where name = 'g4'), 'nasdaq100', '2028-03-17', 'buy', 1000, 1.00000000, 10.00);
+select tests.trade((select acct from k where name = 'g4'), 'nasdaq100', '2028-03-20', 'buy', 2000, 2.50000000, 8.00);
+insert into t values ('g4', tests.trade((select acct from k where name = 'g4'), 'nasdaq100', '2028-03-21', 'sell', 1000, 1.00000000, 10.00, 857));
+select tests.trade((select acct from k where name = 'g4'), 'nasdaq100', '2028-03-22', 'buy', 1000, 1.00000000, 10.00);
+select tests.trade((select acct from k where name = 'g6'), 'nasdaq100', '2028-03-17', 'buy', 1000, 1.00000000, 10.00);
+select tests.trade((select acct from k where name = 'g6'), 'nasdaq100', '2028-03-20', 'buy', 2000, 2.50000000, 8.00);
+insert into t values ('g6', tests.trade((select acct from k where name = 'g6'), 'nasdaq100', '2028-03-23', 'sell', 3500, 3.50000000, 10.00, 3000, true));
+select tests.clock('2028-03-27 12:00');
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2028-03-17', 9.00, 9.00, 'First look');
+select public.correct_fund_price('nasdaq100', date '2028-03-21', 11.00, 11.00, 'First look');
+select public.correct_fund_price('nasdaq100', date '2028-03-23', 10.50, 10.50, 'First look');
+-- g5's stuck buy settles now, at its own close as stored: $9.00.
+insert into t values ('g5', tests.trade((select acct from k where name = 'g5'), 'dow', '2028-03-17', 'buy', 10000, 11.11111112, 9.00));
+select tests.clock('2028-03-29 12:00');
+select tests.as_parent();
+select public.correct_fund_price('dow', date '2028-03-17', 8.50, 8.50, 'Official close');
+select public.correct_fund_price('nasdaq100', date '2028-03-21', 12.00, 12.00, 'Official close');
+select public.correct_fund_price('nasdaq100', date '2028-03-23', 11.00, 11.00, 'Official close');
+select results_eq($$select revision, units from public.close_fix_lines where request_id = (select req from t where name = 'g4') order by revision$$,
+  $$values (1, 0.09090910::numeric), (2, 0.07575757::numeric)$$, 'gap 4: a sale by amount between other trades gets its units back over two fixes');
+select is(tests.units((select acct from k where name = 'g4'), 'nasdaq100'), 3.66666667::numeric,
+  '...3.66666667 units in all, as one fix to $12.00 gives');
+select results_eq($$select revision, cents from public.close_fix_lines where request_id = (select req from t where name = 'g6') order by revision$$,
+  $$values (1, 175::bigint), (2, 175::bigint)$$, 'gap 4: a Sell all after two buys gets $1.75, then $1.75 more');
+select is(tests.units((select acct from k where name = 'g6'), 'nasdaq100'), 0::numeric, '...and still holds no units');
+select is((select count(*)::int from public.close_fix_lines where request_id = (select req from t where name = 'g5')), 1,
+  'gap 5: the buy that settled after fix 1 is touched by fix 2 only');
+select is(tests.line_units(tests.key('g5') || ':r2'), 0.65359477::numeric, '...which adds just the last difference: 0.65359477');
+select is(tests.units((select acct from k where name = 'g5'), 'dow'), 11.76470589::numeric, '...11.76470589 units in all');
+
+-- F6: the one refusal written for Dad from inside a fix keeps its words.
+insert into public.fund_splits (fund_id, split_date, ratio_from, ratio_to, source) values ('tsx', '2028-01-10', 1, 2, 'test');
+select throws_like($$select public.correct_fund_price('tsx', date '2027-12-01', 49.00, 49.00, 'Official close')$$,
+  'The TSX fund split after Dec 1, so this fix needs working out by hand. Ask Buck.',
+  'a split since the close keeps Dad''s own words (F6)');
 
 select * from finish();
 rollback;

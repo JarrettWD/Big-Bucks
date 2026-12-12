@@ -338,6 +338,19 @@ Tests only, plus kid-login's logic moved into a shared file, as planned. No mone
 
 ---
 
+## Fable's review 3 (Dec 12): Moose's triage, built on `block-2`
+
+Each new test failed before its fix (gaps 3–5 are new coverage, so they passed from the start).
+- **F1:** `acknowledge_alert` refuses a stuck trade's open alert while its request is pending: "This trade is still waiting. Cancel the trade or let it settle first." The end-to-end test `e2e/stuckTrade.spec.ts` clicks Acknowledge, sees the words, and the alert and Cancel stay (failed without the fix).
+- **F2:** the $0 rule (`tx_sign`) needs the trade's own key: `posting_key is not distinct from 'trade:<id>:fund'` (a null key passed before).
+- **F3:** `settle_trades` lets a deadlock (40P01), a serialization failure (40001) or a lock timeout (55P03) fail the run; nothing goes in `trade_failures` and no alert is raised; the next run settles it at its own close.
+- **F4:** `record_stuck_trade` updates its open alert's message and details when the reason changes; `cancel_stuck_trade` logs the latest reason.
+- **F5 (money):** confirmed by a known-answer test (two fixes of two closes in a quarter gave 462¢, one correct history gives 475¢, in either order) and fixed with `close_fix_dividend_gap` and the new table `close_fix_dividend_parts` (migration `20261212000100`). The time machine's model does the same; 20 of 20.
+- **F6:** the split refusal has its own code (`BB001`), and only that code passes through `correct_fund_price` in its own words.
+- **F7:** the unused `v_rev` removed; B2's wording in `r2-build-plan.md`; the `$0` rule tests use the trade's own key.
+- **Tests:** `stuck_trade_fixes_test.sql` (F1, F3, F4), `zero_cost_sale_test.sql` (F2), `close_fix_two_closes_test.sql` (F5, gap 3, the backfill), `close_refix_test.sql` (F6, gaps 4 and 5).
+- **Migrations for Jan 2:** `20261212000100_close_fix_dividend_parts.sql`, `20261212000200_stuck_trade_fixes.sql`. Dry-run the parts backfill on the production copy along with D3's.
+
 ## Rejected: no work (evidence)
 
 **M2, "reconcile checks each day once, before fund work is done." Rejected.**

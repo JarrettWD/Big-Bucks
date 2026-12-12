@@ -4,7 +4,7 @@
 -- parent. All names and ids are made up. Everything runs in one transaction that
 -- is rolled back, so nothing persists.
 begin;
-select plan(48);
+select plan(49);
 
 -- Test helpers --------------------------------------------------------------
 
@@ -173,6 +173,10 @@ begin
     -- R2: what a fix of a close gave a trade (any request does for the table).
     insert into public.close_fix_lines (fund_id, price_date, revision, account_id, request_id, kind, units)
       values ('dow', date '2026-10-01', 1, acct, v_req, 'buy', 0.5);
+    -- F5: what that fix added to a dividend (any of her lines does for the table).
+    insert into public.close_fix_dividend_parts (close_fix_line_id, dividend_id, cents)
+      values ((select max(l.id) from public.close_fix_lines l where l.account_id = acct),
+              (select min(t.id) from public.transactions t where t.account_id = acct), 1);
     insert into public.parent_actions (done_by, action, account_id, summary)
       values ('00000000-0000-0000-0000-00000000000f', 'approve_request', acct, 'Approved a test deposit.');
     -- Stage 8 B4: her signed agreement and the What's new she has seen.
@@ -287,6 +291,7 @@ select is((select count(*) from public.alerts), 0::bigint, 'kid A cannot see ale
 select is((select count(*) from public.parent_actions), 0::bigint, 'kid A cannot see the parent action log, even about her own account');
 select is((select count(*) from public.trade_failures), 0::bigint, 'kid A cannot see stuck-trade records, even her own (R1)');
 select is((select count(*) from public.close_fix_lines), 0::bigint, 'kid A cannot see what fixes of a close gave, even her own (R2)');
+select is((select count(*) from public.close_fix_dividend_parts), 0::bigint, 'kid A cannot see what fixes added to her dividends (F5)');
 select is((select count(*) from public.login_attempts), 0::bigint, 'kid A cannot see login attempts');
 select is((select count(*) from public.job_runs), 0::bigint, 'kid A cannot see job runs');
 select is((select count(*) from public.notes), 1::bigint, 'kid A sees only notes meant for kids');

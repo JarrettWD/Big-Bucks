@@ -78,6 +78,7 @@ Each half is its own item: tests first (each must fail on today's code, and I'll
 ### B2. A record of what each revision gave: `close_fix_lines`
 
 A new parent-only, append-only table. One row per revision, per kid, per trade or dividend:
+(As built: `select` is granted to `authenticated`, and a parent-only RLS policy hides every row from a kid, as for the other parent tables. Fable review 3, F7.)
 
 | column | meaning |
 |---|---|

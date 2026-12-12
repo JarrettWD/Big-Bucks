@@ -16,7 +16,7 @@
 --   Mar 14: she sells all 0.25 units at $60.00: 0.25 × $60.00 = $15.00 = 1500¢ into savings; the fund
 --           line carries 0¢ of cost and −0.25 units; she's left with 0 units and 0¢ of cost.
 begin;
-select plan(22);
+select plan(23);
 
 create schema tests;
 -- Closes here use the market-close rule; the 9:00 pm rule is tested in price_confirm_test.sql.
@@ -143,17 +143,21 @@ select throws_like(tests.line('stock', 'transfer_out', 0, -0.25, true, 'fix:clos
   'refused: $0 with units leaving, but not under a trade key');
 select throws_like(tests.line('stock', 'transfer_out', 0, -0.25, false, 'not-a-trade:1'), '%"tx_sign"%',
   'refused: $0 with units leaving, but no trade');
-select throws_like(tests.line('stock', 'transfer_out', 0, null, true, 'trade:<r>:fund2'), '%"tx_sign"%',
+-- Fable review 3, F2: with no key at all, the key comparison is "unknown", which a CHECK rule lets through.
+select throws_like(tests.line('stock', 'transfer_out', 0, -0.25, true, null), '%"tx_sign"%',
+  'refused: $0 with units leaving and a trade, but no posting key (F2)');
+-- (A stock line with no units is refused first by tx_stock_has_fund_and_units; either rule will do.)
+select throws_like(tests.line('stock', 'transfer_out', 0, null, true, 'trade:<r>:fund'), '%violates check constraint%',
   'refused: $0 with no units moving');
-select throws_like(tests.line('stock', 'transfer_out', 0, 0, true, 'trade:<r>:fund3'), '%"tx_sign"%',
+select throws_like(tests.line('stock', 'transfer_out', 0, 0, true, 'trade:<r>:fund'), '%"tx_sign"%',
   'refused: $0 with zero units');
 select throws_like(tests.line('savings', 'transfer_out', 0, null, true, 'trade:<r>:savings'), '%"tx_sign"%',
   'refused: a $0 money line on the savings side');
-select throws_like(tests.line('stock', 'transfer_in', 0, 0.25, true, 'trade:<r>:fund4'), '%"tx_sign"%',
+select throws_like(tests.line('stock', 'transfer_in', 0, 0.25, true, 'trade:<r>:fund'), '%"tx_sign"%',
   'refused: a $0 buy (units coming in)');
 select throws_like(tests.line('savings', 'deposit', 0, null, false, 'rule:deposit'), '%"tx_sign"%',
   'refused: a $0 deposit');
-select throws_like(tests.line('stock', 'transfer_out', 5, -0.25, true, 'trade:<r>:fund5'), '%"tx_sign"%',
+select throws_like(tests.line('stock', 'transfer_out', 5, -0.25, true, 'trade:<r>:fund'), '%"tx_sign"%',
   'refused: a sale''s fund line with a positive amount');
 
 -- 2. Fable's scenario A: sell all after Fix a close added units to a sold-out holding --------------------
