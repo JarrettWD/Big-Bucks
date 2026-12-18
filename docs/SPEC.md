@@ -201,7 +201,7 @@ The Graphs tab shows how each option has grown and teaches risk against reward. 
 
 | Graph | Type | What it teaches | Time ranges |
 |---|---|---|---|
-| Total worth over time | Stacked area, one colour per option | How the pieces add up | 1M, 3M, 1Y, All |
+| Total worth over time | Her total worth (line) next to what she's put in, deposits minus withdrawals (grey step line), with the gap shaded (Dad, 2026-12-18; it was a stacked area, one colour per option) | The gap is what her money earned | 1M, 3M, 1Y, All |
 | Growth by option | One line per option (savings, GICs, each stock fund), % gain since first deposit | Risk vs reward side by side: smooth savings, stepped GICs, bumpy stocks | 1M, 3M, 1Y, All |
 | Money in vs money earned | Two lines: total deposited vs current value | The gap between them is what investing earned | All |
 | My mix today | Donut: % in savings, GICs, Dow, Nasdaq-100, TSX | Diversification | Now |
@@ -223,7 +223,7 @@ The Graphs tab shows how each option has grown and teaches risk against reward. 
 
 These turn a ledger into a teacher. The **?** explanations (App layout & screens) are in version 1, along with every feature below except the Rule of 72 calculator and market news cards, which wait for version 2.
 
-- **What-if comparison:** "If you had put everything in savings / a 1-year GIC / the Nasdaq-100, you'd have $X today."
+- **What-if comparison:** "If you had put everything in savings / a 1-year GIC / the Nasdaq-100, you'd have $X today." It has its own tab at the bottom, What if? (Dad, 2026-12-18).
 - **Market moves explained:** when any fund moves more than 2% in a day, show a one-line note that Dad can edit ("Big drop today. This happens a few times a year. Long-term, markets have recovered.").
 - **Goals:** each girl names a goal ("Switch game, $450") and sees a progress bar plus a projected date at current rates.
 - **Rule of 72 calculator:** "At 4%, your money doubles in about 18 years."

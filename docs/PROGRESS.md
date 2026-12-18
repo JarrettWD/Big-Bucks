@@ -167,6 +167,7 @@ Screens only: no migration and no new database function. `money_in_vs_earned` al
 - **The value axis starts near her lowest amount, not at $0,** or the gap would be too thin to see.
 - **A tap** shows worth, put in, earned, then Savings, GICs and Funds. Each fund's own daily amounts are in "Show as a table".
 - **Found in the pictures:** ten columns split amounts in two ("$817 / .59"), so a table now turns into cards whenever its columns don't fit, large text included; and a tap beside the line still drew the browser's outline around the chart. Both checks failed first. The keyboard's gold outline stays.
+- **Results:** database 2,950 of 2,950 (Fable's to-do aside), Vitest 544 of 544, end-to-end 156 of 156, lint and build clean.
 
 ### Block 2: graph polish (Dec 18)
 
@@ -175,6 +176,7 @@ Screens only. No migration, no money logic.
 - **What if? reaches every kid** once its switch says Everyone, which the Stage 12 plan (step 6) does on launch day before either girl signs in. The demo has it on Test accounts only, so Robin didn't show it. New check: Robin gets the tab and its figures with the switch on Everyone.
 - **"You paid $X a unit"** sits at the right end of its dashed line on tablets and computers. A phone hasn't the room, so there it stays beside the line, or above the plot when the price line is in the way.
 - **Unit prices** show to the cent in the headline and the pop-up; the table, and the list of her buys and sells, keep every decimal.
+- **Results:** database 2,950 of 2,950, end-to-end 155 of 155, CI #172 green.
 
 ### Block 2: What if? has its own tab (Dec 18)
 
