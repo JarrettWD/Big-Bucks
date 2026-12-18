@@ -4,6 +4,7 @@ import {
   axisDollars,
   bigMove,
   formatPrice,
+  priceToCent,
   fundFrom,
   fundRanges,
   fundRows,
@@ -211,6 +212,12 @@ describe('formats', () => {
     expect(formatPrice(40.123)).toBe('$40.123');
     expect(formatPrice('1234.5')).toBe('$1,234.50');
     expect(() => formatPrice('-1')).toThrow();
+    // To the cent, for headlines and tooltips: from the text, never through a float.
+    expect(priceToCent('525.238')).toBe('$525.24');
+    expect(priceToCent('1.005')).toBe('$1.01');
+    expect(priceToCent('402.904999')).toBe('$402.90');
+    expect(priceToCent(396)).toBe('$396.00');
+    expect(priceToCent('999.995')).toBe('$1,000.00');
   });
   it('writes a percent with its sign and two decimals', () => {
     expect(signedPct('1.11')).toBe('+1.11%');

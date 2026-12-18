@@ -157,6 +157,14 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: graph polish (Dec 18)
+
+Screens only. No migration, no money logic.
+
+- **What if? reaches every kid** once its switch says Everyone, which the Stage 12 plan (step 6) does on launch day before either girl signs in. The demo has it on Test accounts only, so Robin didn't show it. New check: Robin gets the tab and its figures with the switch on Everyone.
+- **"You paid $X a unit"** sits at the right end of its dashed line on tablets and computers. A phone hasn't the room, so there it stays beside the line, or above the plot when the price line is in the way.
+- **Unit prices** show to the cent in the headline and the pop-up; the table, and the list of her buys and sells, keep every decimal.
+
 ### Block 2: What if? has its own tab (Dec 18)
 
 Moved out of Graphs to its own tab at the bottom, 🤔 **What if?**, after Graphs. No figure changed: it's the same `kid_what_if` read, in both views. No migration.

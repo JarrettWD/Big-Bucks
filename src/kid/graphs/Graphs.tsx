@@ -32,6 +32,7 @@ import {
   FillFade,
   FlowMark,
   GuideLine,
+  guideRoom,
   GuideSwatch,
   LatestDot,
   LINE,
@@ -58,6 +59,7 @@ import {
   WORTH_RANGES,
   axisDollars,
   formatPrice,
+  priceToCent,
   fundFrom,
   fundRanges,
   fundRows,
@@ -333,7 +335,10 @@ function Head({ labels }: { labels: string[] }) {
 }
 
 /** The chart area, with its sentence for screen readers (its look: src/charts/chartStyle.tsx). */
-function Figure({ label, children }: { label: string; children: React.ReactElement }) {
+function Figure({
+  label,
+  children,
+}: Pick<Parameters<typeof ChartFigure>[0], 'label' | 'children'>) {
   return (
     <ChartFigure className="graph__figure" label={label}>
       {children}
@@ -945,6 +950,7 @@ function FundGraph({ base }: { base: Base }) {
           const value = (r: FundRow) => (unit === 'pct' ? r.pct : r.close);
           // The "You paid" line is a price, so it shows with the prices ($), not the percents.
           const line = unit === 'cents' && paid ? plot(paid.paid_cents) / 100 : null;
+          const paidWords = line === null ? null : T.paidEach(paid!.paid_cents);
           const ticks = niceTicks([...rows.map(value), ...(line === null ? [] : [line])]);
           const cents = ticks.some((v) => !Number.isInteger(v));
           const floor = ticks[0];
@@ -955,72 +961,84 @@ function FundGraph({ base }: { base: Base }) {
                 {unitPriceLine(fund)} <Explain term={info.name} />
               </p>
               <ChartHeadline
-                value={formatPrice(rows[rows.length - 1].closeText)}
+                value={priceToCent(rows[rows.length - 1].closeText)}
                 change={c.change_pct === null ? '' : signedPct(c.change_pct)}
                 way={T.sign(c.change_pct ?? 0)}
                 note={T.OVER_TIME}
               />
               <Figure label={`${info.name}: ${T.fundChange(info.name, c.change_pct)}`}>
-                <ComposedChart data={rows} margin={CHART_MARGIN}>
-                  <FillFade id={fill} colour={colour} />
-                  <ChartGrid />
-                  <DayAxis days={rows.map((r) => r.day)} format={(d) => formatDate(d, base.year)} />
-                  <ValueAxis
-                    ticks={ticks}
-                    format={(v) =>
-                      unit === 'pct' ? `${v}%`.replace('-', '−') : `$${cents ? v.toFixed(2) : v}`
-                    }
-                  />
-                  {unit === 'pct' && <ReferenceLine y={0} stroke={chartColour('guide')} />}
-                  <Tooltip
-                    {...TIP}
-                    content={({ active, label }) => {
-                      const r = rows.find((x) => x.day === label);
-                      if (!active || !r) return null;
-                      return (
-                        <ChartTip
-                          big={formatPrice(r.closeText)}
-                          title={`${formatDate(r.day, base.year)} · ${signedPct(r.pctText)}`}
-                          lines={[
-                            ...[r.buy, r.sell]
-                              .filter((t) => t)
-                              .map((t) => ({ name: T.tradeWords(t!), value: '' })),
-                            ...(r.move ? [{ name: bigDayText(r.move), value: '' }] : []),
-                          ]}
-                        />
-                      );
+                {(space) => (
+                  <ComposedChart
+                    data={rows}
+                    margin={{
+                      ...CHART_MARGIN,
+                      right: Math.max(guideRoom(paidWords, space), CHART_MARGIN.right),
                     }}
-                  />
-                  <Area
-                    dataKey={value}
-                    type="linear"
-                    baseValue={floor}
-                    stroke="none"
-                    fill={`url(#${fill})`}
-                    fillOpacity={1}
-                    activeDot={false}
-                    isAnimationActive={false}
-                  />
-                  {line !== null && (
-                    <GuideLine
-                      value={line}
-                      label={T.paidEach(paid!.paid_cents)}
-                      points={rows.map((r) => ({ day: r.day, value: value(r) }))}
-                      marks={rows.flatMap((r) =>
-                        marksOn(r).map((kind) => ({ day: r.day, value: value(r), kind })),
-                      )}
+                  >
+                    <FillFade id={fill} colour={colour} />
+                    <ChartGrid />
+                    <DayAxis
+                      days={rows.map((r) => r.day)}
+                      format={(d) => formatDate(d, base.year)}
                     />
-                  )}
-                  <Line
-                    dataKey={value}
-                    name={info.name}
-                    type="linear"
-                    {...LINE}
-                    stroke={colour}
-                    dot={tradeMark(rows.length - 1, colour)}
-                    activeDot={ACTIVE_DOT}
-                  />
-                </ComposedChart>
+                    <ValueAxis
+                      ticks={ticks}
+                      format={(v) =>
+                        unit === 'pct' ? `${v}%`.replace('-', '−') : `$${cents ? v.toFixed(2) : v}`
+                      }
+                    />
+                    {unit === 'pct' && <ReferenceLine y={0} stroke={chartColour('guide')} />}
+                    <Tooltip
+                      {...TIP}
+                      content={({ active, label }) => {
+                        const r = rows.find((x) => x.day === label);
+                        if (!active || !r) return null;
+                        return (
+                          <ChartTip
+                            big={priceToCent(r.closeText)}
+                            title={`${formatDate(r.day, base.year)} · ${signedPct(r.pctText)}`}
+                            lines={[
+                              ...[r.buy, r.sell]
+                                .filter((t) => t)
+                                .map((t) => ({ name: T.tradeWords(t!, priceToCent), value: '' })),
+                              ...(r.move ? [{ name: bigDayText(r.move), value: '' }] : []),
+                            ]}
+                          />
+                        );
+                      }}
+                    />
+                    <Area
+                      dataKey={value}
+                      type="linear"
+                      baseValue={floor}
+                      stroke="none"
+                      fill={`url(#${fill})`}
+                      fillOpacity={1}
+                      activeDot={false}
+                      isAnimationActive={false}
+                    />
+                    {line !== null && paidWords !== null && (
+                      <GuideLine
+                        value={line}
+                        label={paidWords}
+                        room={guideRoom(paidWords, space)}
+                        points={rows.map((r) => ({ day: r.day, value: value(r) }))}
+                        marks={rows.flatMap((r) =>
+                          marksOn(r).map((kind) => ({ day: r.day, value: value(r), kind })),
+                        )}
+                      />
+                    )}
+                    <Line
+                      dataKey={value}
+                      name={info.name}
+                      type="linear"
+                      {...LINE}
+                      stroke={colour}
+                      dot={tradeMark(rows.length - 1, colour)}
+                      activeDot={ACTIVE_DOT}
+                    />
+                  </ComposedChart>
+                )}
               </Figure>
               <FundFiguresBlock figures={T.fundFigures(info.name, range, c)} />
               <ChartKey

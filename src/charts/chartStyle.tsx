@@ -172,6 +172,11 @@ export function ChartStyles() {
 const Rem = createContext(16);
 export const useRem = () => useContext(Rem);
 
+export interface Space {
+  rem: number;
+  width: number;
+}
+
 /** The chart area: its sentence for screen readers, and the text size its labels need. */
 export function ChartFigure({
   label,
@@ -182,25 +187,33 @@ export function ChartFigure({
   label: string;
   height?: number;
   className?: string;
-  children: ReactElement;
+  /** The chart, or a function that makes it from the space it has. */
+  children: ReactElement | ((space: Space) => ReactElement);
 }) {
+  const box = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(0);
   const ruler = useRef<HTMLSpanElement>(null);
   const [rem, setRem] = useState(
     () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
   );
   useEffect(() => {
     if (!ruler.current || typeof ResizeObserver === 'undefined') return;
-    const o = new ResizeObserver(([e]) => setRem(e.contentRect.width || 16));
+    const o = new ResizeObserver((all) => {
+      for (const e of all)
+        if (e.target === ruler.current) setRem(e.contentRect.width || 16);
+        else setWidth(e.contentRect.width);
+    });
     o.observe(ruler.current);
+    if (box.current) o.observe(box.current);
     return () => o.disconnect();
   }, []);
   return (
-    <figure className={`ch-figure ${className}`} aria-label={label}>
+    <figure ref={box} className={`ch-figure ${className}`} aria-label={label}>
       <ChartStyles />
       <span ref={ruler} className="ch-rem" aria-hidden="true" />
       <Rem.Provider value={rem}>
         <ResponsiveContainer width="100%" height={height}>
-          {children}
+          {typeof children === 'function' ? children({ rem, width }) : children}
         </ResponsiveContainer>
       </Rem.Provider>
     </figure>
@@ -451,17 +464,31 @@ function textWidth(text: string, px: number): number {
   return ruler.measureText(text).width;
 }
 
-/** A thin dashed grey line at one value, with its label kept clear of the data line. */
+/**
+ * Room at the right for a guide line's label, so it sits at the very end of its line: the chart's
+ * right margin. Only where the chart is wide enough to spare it (0 on a phone, where the label
+ * goes beside its line instead).
+ */
+export function guideRoom(label: string | null, { rem, width }: Space): number {
+  return label !== null && width >= 560 ? Math.ceil(textWidth(label, LABEL * rem)) + 18 : 0;
+}
+
+/**
+ * A thin dashed grey line at one value. Its label is at the right end when guideRoom made `room`
+ * for it; otherwise beside the line, kept clear of the data line.
+ */
 export function GuideLine({
   value,
   label,
   points,
   marks = [],
+  room = 0,
 }: {
   value: number;
   label: string;
   points: { day: string; value: number }[];
   marks?: { day: string; value: number; kind: MarkKind }[];
+  room?: number;
 }) {
   const rem = useRem();
   const plot = usePlotArea();
@@ -482,14 +509,17 @@ export function GuideLine({
   ];
   const y = Number(ys(value));
   const px = LABEL * rem;
-  const spot = placeLabel(
-    line,
-    boxes,
-    y,
-    { w: textWidth(label, px) + 2, h: px * 1.25 },
-    { x: plot.x, y: plot.y, w: plot.width, h: plot.height },
-    3.4 * rem,
-  );
+  const size = { w: textWidth(label, px) + 2, h: px * 1.25 };
+  const spot = room
+    ? { x: plot.x + plot.width + 12, y: y - size.h / 2, ...size, above: false }
+    : placeLabel(
+        line,
+        boxes,
+        y,
+        size,
+        { x: plot.x, y: plot.y, w: plot.width, h: plot.height },
+        3.4 * rem,
+      );
   const dash = { stroke: chartColour('guide'), strokeWidth: 1.5, strokeDasharray: '6 4' };
   return (
     <>

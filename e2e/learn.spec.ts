@@ -120,6 +120,24 @@ test('Dad sees her What if? tab in "View as", with the same total', async ({ pag
   await expect(page.locator('.whatif__row').first()).toContainText(formatCents(w.w.actual_cents));
 });
 
+test('every kid gets What if? once its switch says Everyone, not only test accounts', async ({
+  page,
+}) => {
+  const turn = (to: string) =>
+    sql(
+      `insert into public.settings (key, value, effective_date) values ('feature:whatif', '${to}', public.app_today())`,
+    );
+  const robin = kid('Robin'); // a real kid's account, not a test one
+  await turn('everyone'); // as on launch day (stage-12-plan.md, step 6)
+  try {
+    await kidSignIn(page, robin.username, robin.pin);
+    await page.getByRole('link', { name: 'What if?' }).click();
+    await expect(page.locator('.whatif__row')).toHaveCount(4);
+  } finally {
+    await turn('test');
+  }
+});
+
 test('Compare the markets: three lines from the same start', async ({ page }) => {
   await signInSky(page);
   await page.goto('./kid/graphs?g=markets');

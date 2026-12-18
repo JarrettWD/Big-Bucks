@@ -5,7 +5,7 @@
 // every amount written on screen is formatted from the database's own cents.
 
 import { OPTION } from '../../lib/colours';
-import { toCents, type Cents } from '../../lib/money';
+import { formatCents, toCents, type Cents } from '../../lib/money';
 import { fundLabel } from '../fundNames';
 
 export type GraphTab = 'worth' | 'growth' | 'money' | 'mix' | 'gics' | 'funds' | 'markets';
@@ -314,6 +314,12 @@ export function formatPrice(close: number | string): string {
   const whole = m[1].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const frac = (m[2] ?? '').padEnd(2, '0');
   return `$${whole}.${frac}`;
+}
+
+/** A unit price to the nearest cent, for headlines and tooltips ("Show as a table" has it all). */
+export function priceToCent(close: number | string): string {
+  const [whole, frac = ''] = formatPrice(close).replace(/[$,]/g, '').split('.');
+  return formatCents(BigInt(whole + frac.slice(0, 2)) + (frac.charAt(2) >= '5' ? 1n : 0n));
 }
 
 /**

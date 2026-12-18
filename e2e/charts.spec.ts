@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LocalDb } from '../scripts/timemachine/db.ts';
 import { formatCents } from '../src/lib/money.ts';
-import { formatPrice, signedPct } from '../src/kid/graphs/graphData.ts';
+import { formatPrice, priceToCent, signedPct } from '../src/kid/graphs/graphData.ts';
 import { kid, kidSignIn } from './helpers';
 import { check, SIZES, TEXT } from './layoutCheck';
 
@@ -138,16 +138,43 @@ test('a fund: the latest price big, its change, and what she paid per unit', asy
         public.kid_fund_paid(${ROBIN}, '${id}') as paid`);
     await page.locator('.ch-pill', { hasText: name }).click();
     await expect(page.locator('.ch-head__value')).toHaveText(
-      formatPrice(c.closes[c.closes.length - 1].c),
+      priceToCent(c.closes[c.closes.length - 1].c),
     );
     await expect(page.locator('.ch-head__change')).toContainText(signedPct(c.change_pct));
     const label = page.locator('.ch-label--paid');
     if (paid) await expect(label).toHaveText(`You paid ${formatCents(paid.paid_cents)} a unit`);
     else await expect(label).toHaveCount(0);
+    // Every decimal is still in the table.
+    await page.getByRole('button', { name: 'Show as a table' }).click();
+    await expect(
+      page.locator('.gtable tbody tr').first().locator('td[data-label="Unit price"]'),
+    ).toHaveText(formatPrice(c.closes[c.closes.length - 1].c));
+    await page.getByRole('button', { name: 'Hide the table' }).click();
     // It's a price, so it isn't drawn on the percent chart.
     await page.getByRole('button', { name: 'Percent' }).click();
     await expect(label).toHaveCount(0);
     await page.getByRole('button', { name: 'Dollars' }).click();
+  }
+});
+
+test('on a wide screen "You paid" sits at the right end of its own line', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  await page.goto('./kid/graphs?g=funds');
+  for (const name of ['Dow Jones', 'Nasdaq-100', 'TSX']) {
+    await page.locator('.ch-pill', { hasText: name }).click();
+    await expect(page.locator('.ch-label--paid')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const label = (await page.locator('.ch-label--paid').boundingBox())!;
+        const line = (await page.locator('.ch-guide').boundingBox())!;
+        return (
+          label.x - (line.x + line.width) > 0 &&
+          label.x - (line.x + line.width) < 20 &&
+          Math.abs(label.y + label.height / 2 - line.y) < 4
+        );
+      }, name)
+      .toBe(true);
   }
 });
 
@@ -216,7 +243,7 @@ test('tapping a chart shows that day at the top, in a dark box', async ({ page }
   const b = (await chart.boundingBox())!;
   await page.touchscreen.tap(b.x + b.width / 3, b.y + b.height / 2);
   await expect(page.locator('.ch-tip')).toBeVisible();
-  await expect(page.locator('.ch-tip__big')).toHaveText(/^\$\d/);
+  await expect(page.locator('.ch-tip__big')).toHaveText(/^\$[\d,]+\.\d\d$/);
   // No browser outline around the shape she tapped (it drew a black box over the chart).
   const outlined = await page.evaluate(() => {
     const e = document.activeElement!;

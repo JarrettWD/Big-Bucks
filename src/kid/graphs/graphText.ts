@@ -182,15 +182,18 @@ export const COL_YOU = 'You';
 export const PRICE_FIXED_TERM = 'Price fixed';
 export const PRICE_FIXED = 'price fixed';
 export const PRICE_FIXED_KEPT = 'price fixed, you kept the better price';
-export function tradeWords(t: {
-  side: 'buy' | 'sell';
-  amount_cents: Cents;
-  price: number | string;
-  fixed?: 'fixed' | 'kept';
-}): string {
+export function tradeWords(
+  t: {
+    side: 'buy' | 'sell';
+    amount_cents: Cents;
+    price: number | string;
+    fixed?: 'fixed' | 'kept';
+  },
+  price = formatPrice,
+): string {
   const tag =
     t.fixed === 'fixed' ? ` · ${PRICE_FIXED}` : t.fixed === 'kept' ? ` · ${PRICE_FIXED_KEPT}` : '';
-  return `${t.side === 'buy' ? BUY : SELL} ${formatCents(t.amount_cents)} at ${formatPrice(t.price)}${tag}`;
+  return `${t.side === 'buy' ? BUY : SELL} ${formatCents(t.amount_cents)} at ${price(t.price)}${tag}`;
 }
 export const FUND_PCT_LABEL = 'The fund’s change while you had it';
 export const MONEY_LABEL = 'Your money’s change';
