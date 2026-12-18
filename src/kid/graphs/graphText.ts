@@ -29,7 +29,8 @@ export const HEADING: Record<GraphTab, string> = {
 
 /** One sentence on what each graph shows. */
 export const WHAT: Record<GraphTab, string> = {
-  worth: 'How your savings, GICs and funds add up to your total worth.',
+  worth:
+    'Your total worth, next to the money you’ve put in (minus what you’ve taken out). The gap between them is what your money earned.',
   growth:
     'How much each option grew by itself. Money you put in or take out doesn’t count, only what it earned.',
   money:
@@ -43,7 +44,7 @@ export const WHAT: Record<GraphTab, string> = {
 /** The **?** words on each graph, each shown beside its **?**. */
 export const WORDS = 'Words to know';
 export const TERMS: Record<GraphTab, string[]> = {
-  worth: ['Total worth'],
+  worth: ['Total worth', 'Net deposits', 'Money earned'],
   growth: ['Growth', 'Risk'],
   money: ['Net deposits', 'Money earned'],
   mix: ['Diversification'],
@@ -92,13 +93,17 @@ export const DOT_IN = 'Money in';
 export const DOT_OUT = 'Money out';
 export function flowWords(flow: Cents): string {
   const c = toCents(flow);
-  if (c > 0n) return `You put in ${formatCents(c)}`;
-  if (c < 0n) return `You took out ${formatCents(-c)}`;
+  if (c > 0n) return `You put in ${formatCents(c)} that day`;
+  if (c < 0n) return `You took out ${formatCents(-c)} that day`;
   return '';
 }
 export const COL_DAY = 'Day';
 export const COL_TOTAL = 'Total';
 export const COL_IN_OUT = 'Money in or out';
+export const WORTH_NOW = 'Worth now';
+export const PUT_IN = 'You put in';
+export const MONEY_EARNED = 'Your money earned';
+export const FUNDS = 'Funds';
 
 // ---- Growth ----
 

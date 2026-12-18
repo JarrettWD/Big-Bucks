@@ -189,9 +189,11 @@
   font-size: 0.9rem;
 }
 
-/* Show as a table. On narrow screens each row becomes a little card of
-   "label: value" lines, so nothing scrolls sideways. */
+/* Show as a table. Where there isn't room for its columns (measured in
+   rem, so large text counts), each row becomes a little card of "label: value" lines, so nothing
+   scrolls sideways and no amount is split. */
 .graph__table {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -218,7 +220,7 @@
   padding: 0.45rem 0.5rem;
   border-bottom: 1px solid #ebe7f7;
   text-align: right;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; /* a column is never narrower than its longest amount or word */
 }
 .gtable th:first-child,
 .gtable td:first-child {
@@ -229,7 +231,7 @@
   top: 0;
   background: var(--bb-white);
 }
-@media (max-width: 719px) {
+@container (max-width: 42rem) {
   .gtable thead {
     position: absolute;
     width: 1px;
@@ -255,6 +257,38 @@
     font-weight: 700;
   }
   .gtable td::before {
+    content: attr(data-label);
+    color: var(--bb-ink-soft);
+    text-align: left;
+  }
+}
+/* The same cards, sooner, for a table with a column for every option. */
+@container (max-width: 59rem) {
+  .gtable--wide thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .gtable--wide tr {
+    display: block;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #ebe7f7;
+  }
+  .gtable--wide th,
+  .gtable--wide td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.15rem 0;
+    border: 0;
+    text-align: right;
+  }
+  .gtable--wide tbody th {
+    font-weight: 700;
+  }
+  .gtable--wide td::before {
     content: attr(data-label);
     color: var(--bb-ink-soft);
     text-align: left;

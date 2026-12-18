@@ -582,18 +582,23 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
 
 ### Total worth over time
 
-- How your savings, GICs and funds add up to your total worth.
-- **Words to know:** Total worth
-- The key: each option, with what it's worth today.
+Redrawn for Dad, 2026-12-18: her total worth next to what she's put in (it was five stacked layers).
+
+- Your total worth, next to the money you've put in (minus what you've taken out). The gap between them is what your money earned.
+- **Words to know:** Total worth · Net deposits · Money earned
+- **Above the chart:** **Worth now** {amount} · **You put in** {amount} · **Your money earned** {amount, signed} (green when up; calm purple when down, never red). When it's down, the same sentence as on Money in: Right now your total worth is less than you put in. Funds go up and down, so that can change.
+- The key: **Total worth** (purple line) · **You put in** (grey line) · **Your money earned** (the shaded gap).
 - **Money in** (a filled dot) · **Money out** (a hollow dot) · A dot marks a day you put money in or took it out, so new money isn't mistaken for growth.
-- **Tooltip and table:** each option, **Total**, and on a day money moved: You put in {amount} / You took out {amount}.
+- **Tooltip:** Total worth · You put in · Your money earned · Savings · GICs · Funds (each kind she's had in the time shown), and on a day money moved: You put in {amount} that day / You took out {amount} that day.
+- **Table:** Day · Total · You put in · Earned · each option · Money in or out
+- **For screen readers, on the graph:** Total worth over time: {amount} today. Then the same sentence as Money in's graph.
 
 ### Growth by option
 
 - How much each option grew by itself. Money you put in or take out doesn't count, only what it earned.
 - **Words to know:** Growth · Risk
 - The key: each option with its growth, like **+1.11%** (or in dollars, **+$4.50**).
-- The same dots as Total worth, on the line where the money moved. **Tooltip:** {option} · You put in {amount}
+- The same dots as Total worth, on the line where the money moved. **Tooltip:** {option} · You put in {amount} that day
 - **When she has savings:** Savings interest arrives on the 1st of each month, so the savings line steps up a little then.
 - Savings grows slow and steady, GICs grow in a step when they're ready, and funds bounce up and down.
 

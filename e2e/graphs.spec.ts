@@ -49,9 +49,18 @@ test('total worth over time: the last point is Home’s total, with ranges and a
 
   await page.getByRole('link', { name: 'Graphs' }).click();
   await expect(page.getByRole('heading', { name: 'Total worth over time' })).toBeVisible();
-  await expect(page.locator('.graph__figure .recharts-area')).not.toHaveCount(0);
-  // The key names every option she has, with today's value.
-  await expect(page.locator('.key__item', { hasText: 'Savings' })).toBeVisible();
+  // Her worth next to what she put in, and the gap: the database's own figures (Dad, 2026-12-18).
+  const m = await one<{ put_in: string; earned: string }>(
+    `select net_deposits_cents::text as put_in, earned_cents::text as earned
+       from public.money_in_vs_earned(${ROBIN}) order by day desc limit 1`,
+  );
+  expect(BigInt(m.earned), 'earned is worth minus put in').toBe(BigInt(total) - BigInt(m.put_in));
+  await expect(page.locator('.ch-figures dd')).toHaveText([
+    formatCents(total),
+    formatCents(m.put_in),
+    formatCents(m.earned, { sign: true }),
+  ]);
+  await expect(page.locator('.ch-gap')).toHaveCount(1);
 
   for (const [range, label] of [
     ['1M', '1 month'],
@@ -71,6 +80,18 @@ test('total worth over time: the last point is Home’s total, with ranges and a
     if (!(await page.locator('.gtable').isVisible())) await showTable(page);
     const trs = page.locator('.gtable tbody tr');
     await expect(trs).toHaveCount(days.length);
+    // Every day shown: earned = worth − put in, to the cent.
+    const cents = (t: string) => BigInt(t.replace(/[$,.+]/g, '').replace('−', '-'));
+    const col = (name: string) =>
+      page.locator(`.gtable td[data-label="${name}"]`).allTextContents();
+    const [worth, putIn, earned] = [
+      await col('Total'),
+      await col('You put in'),
+      await col('Earned'),
+    ];
+    expect(worth.length).toBe(days.length);
+    for (const [i, w] of worth.entries())
+      expect(cents(earned[i]), `day ${i}`).toBe(cents(w) - cents(putIn[i]));
     // Newest first: today's total is Home's total.
     await expect(trs.first().locator('td[data-label="Total"]')).toHaveText(formatCents(total));
     await expect(trs.last().locator('th')).toHaveText(

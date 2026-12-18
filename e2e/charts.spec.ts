@@ -30,6 +30,23 @@ async function chartProblems(page: Page): Promise<string[]> {
     const out: string[] = [];
     const figures = [...document.querySelectorAll('.ch-figure')];
     if (figures.length === 0) out.push('no chart to check');
+    // No amount or word in a table is split over two lines.
+    for (const cell of document.querySelectorAll('.gtable th, .gtable td')) {
+      const text = cell.firstChild;
+      // (As cards, the header row is only there for screen readers.)
+      if (
+        text?.nodeType !== 3 ||
+        getComputedStyle(cell.closest('tr')!.parentElement!).position === 'absolute'
+      )
+        continue;
+      for (const m of text.textContent!.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, m.index);
+        range.setEnd(text, m.index + m[0].length);
+        if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1)
+          out.push(`"${m[0]}" is split in the table`);
+      }
+    }
     for (const f of figures) {
       const svg = f.querySelector('svg.recharts-surface');
       if (!svg) {
@@ -108,6 +125,10 @@ for (const size of SIZES)
       await page.goto('./kid/graphs?g=worth');
       await page.getByRole('button', { name: '1 year' }).click();
       await look('worth-1y');
+      await page.getByRole('button', { name: '1 month' }).click();
+      await look('worth-1m');
+      await page.getByRole('button', { name: 'Show as a table' }).click();
+      await look('worth-table');
       await page.goto('./kid/graphs?g=funds');
       for (const fund of ['Dow Jones', 'Nasdaq-100', 'TSX']) {
         await page.locator('.ch-pill', { hasText: fund }).click();
@@ -244,15 +265,52 @@ test('tapping a chart shows that day at the top, in a dark box', async ({ page }
   await page.touchscreen.tap(b.x + b.width / 3, b.y + b.height / 2);
   await expect(page.locator('.ch-tip')).toBeVisible();
   await expect(page.locator('.ch-tip__big')).toHaveText(/^\$[\d,]+\.\d\d$/);
-  // No browser outline around the shape she tapped (it drew a black box over the chart).
-  const outlined = await page.evaluate(() => {
-    const e = document.activeElement!;
-    return e.closest('.ch-figure') && getComputedStyle(e).outlineStyle !== 'none'
-      ? e.outerHTML.slice(0, 80)
-      : '';
-  });
-  expect(outlined).toBe('');
   const t = (await page.locator('.ch-tip').boundingBox())!;
   expect(t.y - b.y).toBeLessThan(6);
   await expect(page.locator('.ch-tip')).toHaveCSS('background-color', 'rgb(31, 22, 64)');
+  // No browser outline where she tapped, on the shape or beside it (it drew a black box).
+  const outline = () =>
+    page.evaluate(() => {
+      const e = document.activeElement!;
+      const c = getComputedStyle(e);
+      return e.closest('.ch-figure') ? `${c.outlineStyle} ${c.outlineColor}` : 'not in the chart';
+    });
+  expect(await outline()).toMatch(/^none|^not in/);
+  await page.touchscreen.tap(b.x + b.width * 0.5, b.y + 8);
+  expect(await outline()).toMatch(/^none|^not in/);
+  // From the keyboard there's a clear gold one.
+  await page.locator('.ch-pill').last().focus();
+  await page.keyboard.press('Tab'); // the fund's ?
+  await page.keyboard.press('Tab');
+  expect(await outline()).toBe('solid rgb(255, 209, 102)');
+});
+
+test('total worth: a tap says what it’s worth, what went in, what it earned, and where it is', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signIn(page);
+  for (const text of TEXT) {
+    await page.goto('./kid/graphs?g=worth');
+    await page.addStyleTag({ content: `html { font-size: ${text.scale * 100}% !important; }` });
+    await expect(page.locator('.ch-gap')).toHaveCount(1);
+    const chart = page.locator('.ch-figure');
+    await chart.scrollIntoViewIfNeeded();
+    const b = (await chart.boundingBox())!;
+    await page.touchscreen.tap(b.x + b.width * 0.8, b.y + b.height / 2);
+    const tip = page.locator('.ch-tip');
+    await expect(tip.locator('.ch-tip__line')).toHaveText([
+      /^Total worth \$/,
+      /^You put in \$/,
+      /^Your money earned [+−]?\$/,
+      /^Savings \$/,
+      /^GICs \$/,
+      /^Funds \$/,
+    ]);
+    const t = (await tip.boundingBox())!;
+    expect(t.x, text.name).toBeGreaterThanOrEqual(0);
+    expect(t.x + t.width, text.name).toBeLessThanOrEqual(360);
+    expect(t.y + t.height, `${text.name}: inside the chart`).toBeLessThanOrEqual(b.y + b.height);
+    await page.screenshot({ path: `test-results/layout/worth-tapped-${text.name}.png` });
+  }
 });

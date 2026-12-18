@@ -103,16 +103,23 @@ describe('total worth rows', () => {
           fund_values: { dow: 25000 },
         },
       ],
+      [
+        { day: '2026-10-01', net_deposits_cents: 100000, total_cents: 100000, earned_cents: 0 },
+        { day: '2026-10-05', net_deposits_cents: 98000, total_cents: 100000, earned_cents: 2000 },
+      ],
       OPTIONS,
     );
     expect(shown.map((o) => o.key)).toEqual(['savings', 'gic', 'dow']);
-    expect(rows[1].plot).toEqual({
-      total: 100000,
+    expect(rows[1]).toEqual({
+      day: '2026-10-05',
+      values: { savings: 65000, gic: 10000, dow: 25000 },
       savings: 65000,
-      gic: 10000,
-      dow: 25000,
-      nasdaq100: 0,
-      tsx: 0,
+      gics: 10000,
+      funds: 25000,
+      total: 100000,
+      putIn: 98000,
+      earned: 2000,
+      flow: 0,
     });
     expect(rows[0].flow).toBe('100000');
   });
@@ -247,8 +254,8 @@ describe('graph wording', () => {
     expect(earnedSentence(0)).toBe('Your total worth is the same as the money you put in.');
   });
   it('names money in and out', () => {
-    expect(flowWords(5000)).toBe('You put in $50.00');
-    expect(flowWords('-5000')).toBe('You took out $50.00');
+    expect(flowWords(5000)).toBe('You put in $50.00 that day');
+    expect(flowWords('-5000')).toBe('You took out $50.00 that day');
   });
   it("labels the fund's change and her money's change apart, and says why when they differ", () => {
     const c = {

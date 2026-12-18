@@ -8,6 +8,7 @@ import {
   DARK,
   DARK_SERIES,
   dayTicks,
+  gapPoints,
   LIGHT,
   needsOutline,
   niceTicks,
@@ -166,5 +167,39 @@ describe('the headline', () => {
     expect(screen.getByText('$430.10')).toHaveClass('ch-head__value');
     expect(screen.getByText(/−2\.10%/)).toHaveClass('ch-head__change--down');
     expect(screen.getByText('▼')).toBeInTheDocument();
+  });
+});
+
+describe('worth vs. what was put in', () => {
+  const x = (d: string) => Number(d);
+  const y = (v: number) => v;
+  it('money in is a straight jump on both lines, so it is never shaded as earned', () => {
+    // $5 in, earns 10¢, $3 more in (and 5¢ earned that day), then $1 out.
+    const { worth, putIn } = gapPoints(
+      [
+        { day: '1', worth: 500, putIn: 500, flow: 500 },
+        { day: '2', worth: 510, putIn: 500, flow: 0 },
+        { day: '3', worth: 815, putIn: 800, flow: 300 },
+        { day: '4', worth: 715, putIn: 700, flow: -100 },
+      ],
+      x,
+      y,
+    );
+    expect(worth).toEqual([
+      [1, 500],
+      [2, 510],
+      [3, 515],
+      [3, 815],
+      [4, 815],
+      [4, 715],
+    ]);
+    expect(putIn).toEqual([
+      [1, 500],
+      [2, 500],
+      [3, 500],
+      [3, 800],
+      [4, 800],
+      [4, 700],
+    ]);
   });
 });

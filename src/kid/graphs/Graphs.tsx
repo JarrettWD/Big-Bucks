@@ -17,12 +17,13 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { Area, AreaChart, ComposedChart, Line, LineChart, ReferenceLine, Tooltip } from 'recharts';
+import { Area, ComposedChart, Line, LineChart, ReferenceLine, Tooltip } from 'recharts';
 import {
   ACTIVE_DOT,
   CHART_MARGIN,
   chartColour,
   ChartFigure,
+  ChartFigures,
   ChartGrid,
   ChartHeadline,
   ChartKey,
@@ -31,10 +32,12 @@ import {
   Donut,
   FillFade,
   FlowMark,
+  GapSwatch,
   GuideLine,
   guideRoom,
   GuideSwatch,
   LatestDot,
+  LIGHT,
   LINE,
   needsOutline,
   niceTicks,
@@ -45,6 +48,7 @@ import {
   TradeMark,
   useFillId,
   ValueAxis,
+  WorthGap,
   type MarkKind,
 } from '../../charts/chartStyle';
 import { Explain } from '../../components/Glossary';
@@ -276,7 +280,16 @@ function Key({ items }: { items: { o: OptionInfo; kind: 'line' | 'fill'; value?:
 }
 
 /** "Show as a table": the same numbers, readable without the graph. */
-function TableToggle({ caption, children }: { caption: string; children: ReactNode }) {
+function TableToggle({
+  caption,
+  wide = false,
+  children,
+}: {
+  caption: string;
+  /** A column for every option: it turns into cards sooner. */
+  wide?: boolean;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -292,7 +305,7 @@ function TableToggle({ caption, children }: { caption: string; children: ReactNo
       </button>
       {open && (
         <div id={id} className="gtable__wrap">
-          <table className="gtable">
+          <table className={wide ? 'gtable gtable--wide' : 'gtable'}>
             <caption>{caption}</caption>
             {children}
           </table>
@@ -384,6 +397,10 @@ function FlowKey() {
 
 // ---------------------------------------------------------------- 1. Total worth over time
 
+const WORTH_LINE: OptionInfo = { key: 'total', name: T.LINE_TOTAL, colour: '#5B3FD1', dash: '' };
+const PUT_IN: OptionInfo = { key: 'put_in', name: T.PUT_IN, colour: LIGHT.guide, dash: '' };
+
+/** What it's worth next to what she put in; the gap is what her money earned (Dad, 2026-12-18). */
 function WorthGraph({ base }: { base: Base }) {
   const [range, setRange] = useState<WorthRange>('3M');
   const q = useRpc<DailyBalance[]>('daily_balances', {
@@ -391,109 +408,159 @@ function WorthGraph({ base }: { base: Base }) {
     p_from: worthFrom(base.ranges, range),
     p_to: base.ranges.today,
   });
+  const money = useRpc<MoneyInRow[]>('money_in_vs_earned', { p_account_id: base.accountId });
+  const accent = seriesColour(WORTH_LINE.key, WORTH_LINE.colour);
   return (
     <>
       <div className="graph__controls">
         <RangeChoice ranges={WORTH_RANGES} value={range} onChange={setRange} />
       </div>
       <Loaded q={q} empty={(d) => d.every((r) => toCents(r.total_cents) === 0n)}>
-        {(d) => {
-          const { rows, shown } = worthRows(d, base.options);
-          const last = rows[rows.length - 1];
-          const data = rows.map((r) => ({ day: r.day, ...r.plot, flow: r.flow }));
-          const ticks = niceTicks([0, ...rows.map((r) => r.plot.total)], 100);
-          return (
-            <>
-              <Figure label={`${T.HEADING.worth}: ${formatCents(last.total)} today`}>
-                <AreaChart data={data} margin={CHART_MARGIN}>
-                  <ChartGrid />
-                  <DayAxis days={data.map((r) => r.day)} format={(d) => formatDate(d, base.year)} />
-                  <ValueAxis ticks={ticks} format={axisDollars} />
-                  <Tooltip
-                    {...TIP}
-                    content={({ active, label }) => {
-                      const r = rows.find((x) => x.day === label);
-                      if (!active || !r) return null;
-                      return (
-                        <ChartTip
-                          title={formatDate(r.day, base.year)}
-                          lines={[
-                            ...shown.map((o) => ({
-                              name: o.name,
-                              value: formatCents(r.values[o.key] ?? 0),
-                              o,
-                            })),
-                            { name: T.COL_TOTAL, value: formatCents(r.total) },
-                            ...(toCents(r.flow) !== 0n
-                              ? [{ name: T.flowWords(r.flow), value: '' }]
-                              : []),
-                          ]}
-                        />
-                      );
-                    }}
+        {(d) => (
+          <Loaded q={money} empty={() => false}>
+            {(m) => {
+              const { rows, shown } = worthRows(d, m, base.options);
+              const last = rows[rows.length - 1];
+              const data = rows.map((r) => ({
+                day: r.day,
+                worth: plot(r.total),
+                putIn: plot(r.putIn),
+                flow: plot(r.flow),
+              }));
+              const ticks = niceTicks(
+                data.flatMap((r, i) => [r.worth, r.putIn, ...(i ? [r.worth - r.flow] : [])]),
+                100,
+              );
+              // The breakdown, for each kind of money she's had in this time.
+              const parts = (
+                [
+                  ['Savings', 'savings'],
+                  ['GICs', 'gics'],
+                  [T.FUNDS, 'funds'],
+                ] as const
+              ).filter(([, k]) => rows.some((r) => toCents(r[k]) !== 0n));
+              return (
+                <>
+                  <ChartFigures
+                    items={[
+                      { name: T.WORTH_NOW, value: formatCents(last.total) },
+                      { name: T.PUT_IN, value: formatCents(last.putIn) },
+                      {
+                        name: T.MONEY_EARNED,
+                        value: formatCents(last.earned, { sign: true }),
+                        way: T.sign(toCents(last.earned)),
+                      },
+                    ]}
                   />
-                  {shown.map((o) => (
-                    <Area
-                      key={o.key}
-                      type="linear"
-                      dataKey={o.key}
-                      name={o.name}
-                      stackId="worth"
-                      stroke={chartColour(needsOutline(o.key) ? 'outline' : 'card')}
-                      strokeWidth={needsOutline(o.key) ? 1.5 : 2}
-                      fill={seriesColour(o.key, o.colour)}
-                      fillOpacity={0.9}
-                      isAnimationActive={false}
-                    />
-                  ))}
-                  <Line
-                    dataKey="total"
-                    stroke="none"
-                    legendType="none"
-                    tooltipType="none"
-                    isAnimationActive={false}
-                    dot={flowDot((p) => (p as { flow: Cents }).flow, chartColour('ink'))}
-                    activeDot={false}
-                  />
-                </AreaChart>
-              </Figure>
-              <Key
-                items={shown.map((o) => ({
-                  o,
-                  kind: 'fill',
-                  value: formatCents(last.values[o.key] ?? 0),
-                }))}
-              />
-              <FlowKey />
-              <TableToggle caption={T.HEADING.worth}>
-                <Head
-                  labels={[T.COL_DAY, ...shown.map((o) => o.name), T.COL_TOTAL, T.COL_IN_OUT]}
-                />
-                <tbody>
-                  {[...rows].reverse().map((r) => (
-                    <tr key={r.day}>
-                      <Cells
-                        cells={[
-                          { label: T.COL_DAY, value: formatDate(r.day, base.year) },
-                          ...shown.map((o) => ({
-                            label: o.name,
-                            value: formatCents(r.values[o.key] ?? 0),
-                          })),
-                          { label: T.COL_TOTAL, value: formatCents(r.total) },
-                          {
-                            label: T.COL_IN_OUT,
-                            value:
-                              toCents(r.flow) === 0n ? '—' : formatCents(r.flow, { sign: true }),
-                          },
-                        ]}
+                  {toCents(last.earned) < 0n && (
+                    <p className="graph__headline">{T.earnedNote(last.earned)}</p>
+                  )}
+                  <Figure
+                    label={`${T.HEADING.worth}: ${formatCents(last.total)} today. ${T.earnedSentence(last.earned)}`}
+                  >
+                    <ComposedChart data={data} margin={CHART_MARGIN}>
+                      <ChartGrid />
+                      <DayAxis
+                        days={data.map((r) => r.day)}
+                        format={(x) => formatDate(x, base.year)}
                       />
-                    </tr>
-                  ))}
-                </tbody>
-              </TableToggle>
-            </>
-          );
-        }}
+                      <ValueAxis ticks={ticks} format={axisDollars} />
+                      <Tooltip
+                        {...TIP}
+                        content={({ active, label }) => {
+                          const r = rows.find((x) => x.day === label);
+                          if (!active || !r) return null;
+                          return (
+                            <ChartTip
+                              title={formatDate(r.day, base.year)}
+                              lines={[
+                                {
+                                  name: T.LINE_TOTAL,
+                                  value: formatCents(r.total),
+                                  o: WORTH_LINE,
+                                },
+                                { name: T.PUT_IN, value: formatCents(r.putIn), o: PUT_IN },
+                                {
+                                  name: T.MONEY_EARNED,
+                                  value: formatCents(r.earned, { sign: true }),
+                                },
+                                ...parts.map(([name, k]) => ({ name, value: formatCents(r[k]) })),
+                                ...(toCents(r.flow) !== 0n
+                                  ? [{ name: T.flowWords(r.flow), value: '' }]
+                                  : []),
+                              ]}
+                            />
+                          );
+                        }}
+                      />
+                      <WorthGap
+                        days={data}
+                        colour={accent}
+                        ground={seriesColour(PUT_IN.key, PUT_IN.colour)}
+                      />
+                      <Line
+                        dataKey="worth"
+                        {...LINE}
+                        stroke="none"
+                        dot={flowDot((p) => (p as { flow: number }).flow, chartColour('ink'))}
+                        activeDot={{ ...ACTIVE_DOT, fill: accent }}
+                      />
+                    </ComposedChart>
+                  </Figure>
+                  <ChartKey
+                    items={[
+                      {
+                        id: 'worth',
+                        mark: <Swatch o={WORTH_LINE} kind="line" />,
+                        name: T.LINE_TOTAL,
+                      },
+                      { id: 'in', mark: <Swatch o={PUT_IN} kind="line" />, name: T.PUT_IN },
+                      { id: 'gap', mark: <GapSwatch colour={accent} />, name: T.MONEY_EARNED },
+                    ]}
+                  />
+                  <FlowKey />
+                  <TableToggle caption={T.HEADING.worth} wide>
+                    <Head
+                      labels={[
+                        T.COL_DAY,
+                        T.COL_TOTAL,
+                        T.PUT_IN,
+                        T.COL_EARNED,
+                        ...shown.map((o) => o.name),
+                        T.COL_IN_OUT,
+                      ]}
+                    />
+                    <tbody>
+                      {[...rows].reverse().map((r) => (
+                        <tr key={r.day}>
+                          <Cells
+                            cells={[
+                              { label: T.COL_DAY, value: formatDate(r.day, base.year) },
+                              { label: T.COL_TOTAL, value: formatCents(r.total) },
+                              { label: T.PUT_IN, value: formatCents(r.putIn) },
+                              { label: T.COL_EARNED, value: formatCents(r.earned, { sign: true }) },
+                              ...shown.map((o) => ({
+                                label: o.name,
+                                value: formatCents(r.values[o.key] ?? 0),
+                              })),
+                              {
+                                label: T.COL_IN_OUT,
+                                value:
+                                  toCents(r.flow) === 0n
+                                    ? '—'
+                                    : formatCents(r.flow, { sign: true }),
+                              },
+                            ]}
+                          />
+                        </tr>
+                      ))}
+                    </tbody>
+                  </TableToggle>
+                </>
+              );
+            }}
+          </Loaded>
+        )}
       </Loaded>
     </>
   );
@@ -633,7 +700,6 @@ const MONEY_IN: OptionInfo = {
   colour: INK.inkSoft,
   dash: '7 5',
 };
-const TOTAL_LINE: OptionInfo = { key: 'total', name: T.LINE_TOTAL, colour: '#5B3FD1', dash: '' };
 
 function MoneyGraph({ base }: { base: Base }) {
   const fill = useFillId();
@@ -648,7 +714,7 @@ function MoneyGraph({ base }: { base: Base }) {
           total: plot(r.total_cents),
         }));
         const ticks = niceTicks([0, ...data.flatMap((r) => [r.money_in, r.total])], 100);
-        const total = seriesColour(TOTAL_LINE.key, TOTAL_LINE.colour);
+        const total = seriesColour(WORTH_LINE.key, WORTH_LINE.colour);
         return (
           <>
             <div className="earned">
@@ -671,7 +737,7 @@ function MoneyGraph({ base }: { base: Base }) {
                       <ChartTip
                         title={formatDate(r.day, base.year)}
                         lines={[
-                          { name: T.LINE_TOTAL, value: formatCents(r.total_cents), o: TOTAL_LINE },
+                          { name: T.LINE_TOTAL, value: formatCents(r.total_cents), o: WORTH_LINE },
                           {
                             name: T.LINE_MONEY_IN,
                             value: formatCents(r.net_deposits_cents),
@@ -711,7 +777,7 @@ function MoneyGraph({ base }: { base: Base }) {
             </Figure>
             <Key
               items={[
-                { o: TOTAL_LINE, kind: 'line', value: formatCents(last.total_cents) },
+                { o: WORTH_LINE, kind: 'line', value: formatCents(last.total_cents) },
                 { o: MONEY_IN, kind: 'line', value: formatCents(last.net_deposits_cents) },
               ]}
             />

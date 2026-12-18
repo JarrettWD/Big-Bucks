@@ -157,6 +157,17 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: Total worth shows worth next to what she put in (Dec 18)
+
+Screens only: no migration and no new database function. `money_in_vs_earned` already gives worth, put in and earned for every day, with its known answers in `graphs_test.sql`, and `daily_balances` gives the breakdown. So no local time machine run (CI runs it).
+
+- **Three figures:** Worth now, You put in, Your money earned (signed; calm purple when it's down, never red).
+- **The chart:** her total worth as the purple line, what she's put in as a grey step line, and the gap between them shaded. It replaces the five stacked layers. The money-in and money-out dots stay.
+- **Money in is a straight jump on both lines on its own day,** so a deposit is never shaded as earned (unit test with known points). The browser test checks earned = worth − put in on every day shown.
+- **The value axis starts near her lowest amount, not at $0,** or the gap would be too thin to see.
+- **A tap** shows worth, put in, earned, then Savings, GICs and Funds. Each fund's own daily amounts are in "Show as a table".
+- **Found in the pictures:** ten columns split amounts in two ("$817 / .59"), so a table now turns into cards whenever its columns don't fit, large text included; and a tap beside the line still drew the browser's outline around the chart. Both checks failed first. The keyboard's gold outline stays.
+
 ### Block 2: graph polish (Dec 18)
 
 Screens only. No migration, no money logic.

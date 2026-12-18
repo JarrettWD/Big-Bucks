@@ -76,6 +76,7 @@ export const DARK_SERIES: Record<string, string> = {
   tsx: '#1fa08f',
   total: '#9887ef',
   money_in: '#b5adcf',
+  put_in: '#9a92b8',
 };
 /** For a project whose things have no colours of their own yet. Give each thing one, for good. */
 export const SPARE_SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#6a4ce2'];
@@ -115,8 +116,8 @@ const CSS = `
 --ch-font-big:var(--bb-font-heading,var(--ch-font));${vars(LIGHT, '')}}
 :root[data-theme='dark']{${vars(DARK, '')}${vars(DARK_SERIES, 's-')}}
 .ch-figure{position:relative;margin:0;min-width:0;font-family:var(--ch-font);font-variant-numeric:tabular-nums;}
+.ch-figure .recharts-surface:focus,.ch-figure .recharts-surface :focus{outline:none;}
 .ch-figure .recharts-surface:focus-visible,.ch-figure .recharts-wrapper:focus-visible{outline:3px solid #ffd166;outline-offset:2px;}
-.ch-figure .recharts-surface :focus{outline:none;}
 .ch-rem{position:absolute;width:1rem;height:0;visibility:hidden;}
 .ch-label{font-size:${LABEL}rem;fill:var(--ch-soft);paint-order:stroke;stroke:var(--ch-card);stroke-width:4px;stroke-linejoin:round;}
 .ch-label--paid{font-weight:600;}
@@ -126,6 +127,11 @@ const CSS = `
 .ch-head__change--up{color:var(--ch-up);}
 .ch-head__change--down{color:var(--ch-down);}
 .ch-head__note{color:var(--ch-soft);font-weight:500;font-size:0.9rem;}
+.ch-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8.5rem,100%),1fr));gap:0.5rem 1.25rem;margin:0;}
+.ch-figures dt{color:var(--ch-soft);font-weight:600;font-size:0.9rem;}
+.ch-figures dd{margin:0;font-family:var(--ch-font-big);font-weight:600;font-size:1.7rem;line-height:1.2;color:var(--ch-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.ch-figures dd.ch-figures--up{color:var(--ch-up);}
+.ch-figures dd.ch-figures--down{color:var(--ch-down);}
 .ch-pills{display:flex;flex-wrap:wrap;gap:0.15rem;max-width:100%;padding:0.2rem;border-radius:26px;background:var(--ch-pill);}
 .ch-pill{min-height:44px;min-width:44px;padding:0.2rem 0.8rem;border:0;border-radius:22px;background:transparent;color:var(--ch-soft);font-weight:600;font-size:0.9rem;}
 .ch-pill[aria-pressed='true']{background:var(--ch-pillOn);color:var(--ch-ink);box-shadow:0 1px 4px rgb(31 22 64 / 24%);}
@@ -391,6 +397,91 @@ export function TradeMark({ cx, cy, kind }: { cx: number; cy: number; kind: Mark
   );
 }
 
+// ---------------------------------------------------------------- what it's worth vs. what went in
+
+type Point = [number, number];
+
+export interface GapDay {
+  day: string;
+  /** What it's worth at the end of the day. */
+  worth: number;
+  /** Money in, minus money out, up to and including the day. */
+  putIn: number;
+  /** Money in (+) or out (−) that day. */
+  flow: number;
+}
+
+/**
+ * Both lines as points. Money in or out is a straight jump, on both lines, on its own day, so the
+ * gap between them is always exactly worth − put in and new money is never shaded as earned.
+ */
+export function gapPoints(
+  days: GapDay[],
+  x: (day: string) => number,
+  y: (v: number) => number,
+): { worth: Point[]; putIn: Point[] } {
+  const worth: Point[] = [];
+  const putIn: Point[] = [];
+  days.forEach((d, i) => {
+    const at = x(d.day);
+    if (i > 0) {
+      if (d.flow !== 0) worth.push([at, y(d.worth - d.flow)]);
+      if (d.putIn !== days[i - 1].putIn) putIn.push([at, y(days[i - 1].putIn)]);
+    }
+    worth.push([at, y(d.worth)]);
+    putIn.push([at, y(d.putIn)]);
+  });
+  return { worth, putIn };
+}
+
+/** The worth line, a quiet grey step line for the money put in, and the gap between them shaded. */
+export function WorthGap({
+  days,
+  colour,
+  ground,
+}: {
+  days: GapDay[];
+  colour: string;
+  ground: string;
+}) {
+  const xs = useXAxisScale();
+  const ys = useYAxisScale();
+  if (!xs || !ys || days.length === 0) return null;
+  const { worth, putIn } = gapPoints(
+    days,
+    (d) => Number(xs(d)),
+    (v) => Number(ys(v)),
+  );
+  const path = (p: Point[]) => `M${p.map(([px, py]) => `${px},${py}`).join('L')}`;
+  const line = {
+    fill: 'none',
+    strokeWidth: 2,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  } as const;
+  return (
+    <ZIndexLayer zIndex={200}>
+      <path
+        className="ch-gap"
+        d={`${path([...worth, ...[...putIn].reverse()])}Z`}
+        fill={colour}
+        fillOpacity={GAP_FILL}
+      />
+      <path className="ch-gap__in" d={path(putIn)} stroke={ground} {...line} />
+      <path className="ch-gap__worth" d={path(worth)} stroke={colour} {...line} />
+    </ZIndexLayer>
+  );
+}
+const GAP_FILL = 0.2;
+/** The shaded gap's own sample, for the key. */
+export function GapSwatch({ colour }: { colour: string }) {
+  return (
+    <svg className="ch-swatch" width="28" height="14" viewBox="0 0 28 14" aria-hidden="true">
+      <rect x="2" y="1" width="24" height="12" rx="4" fill={colour} fillOpacity={GAP_FILL} />
+    </svg>
+  );
+}
+
 // ---------------------------------------------------------------- the "You paid" line
 
 export interface Box {
@@ -399,7 +490,6 @@ export interface Box {
   w: number;
   h: number;
 }
-type Point = [number, number];
 const hits = (a: Box, b: Box) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -571,6 +661,27 @@ export function ChartHeadline({
         <span className="ch-head__note">{note}</span>
       </p>
     </div>
+  );
+}
+
+/** A few figures side by side, each with its name. A signed one can be green or calm purple. */
+export function ChartFigures({
+  items,
+}: {
+  items: { name: string; value: string; way?: -1 | 0 | 1 }[];
+}) {
+  return (
+    <dl className="ch-figures">
+      <ChartStyles />
+      {items.map(({ name, value, way }) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd className={way ? (way > 0 ? 'ch-figures--up' : 'ch-figures--down') : undefined}>
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

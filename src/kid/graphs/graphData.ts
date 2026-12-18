@@ -115,23 +115,40 @@ export interface WorthRow {
   day: string;
   /** Each option's value, keyed by option. */
   values: Record<string, Cents>;
+  savings: Cents;
+  gics: Cents;
+  funds: Cents;
   total: Cents;
+  /** Money in minus money out so far, and what's above (or below) it: total − putIn, exactly. */
+  putIn: Cents;
+  earned: Cents;
   flow: Cents;
-  /** Plot positions: option key → number, plus "total". */
-  plot: Record<string, number>;
 }
 
-/** Each day's stacked values, and which options ever have money in the range. */
+/**
+ * Each day's worth beside what she's put in, and which options ever have money in the range. Both
+ * reads come from the database (daily_balances; money_in_vs_earned, which starts on her first
+ * day, so a day before it has nothing in).
+ */
 export function worthRows(
   rows: DailyBalance[],
+  money: MoneyInRow[],
   options: OptionInfo[],
 ): { rows: WorthRow[]; shown: OptionInfo[] } {
+  const byDay = new Map(money.map((m) => [m.day, m]));
   const out = rows.map((r) => {
-    const values: Record<string, Cents> = { savings: r.savings_cents, gic: r.gic_cents };
-    for (const [k, v] of Object.entries(r.fund_values ?? {})) values[k] = v;
-    const p: Record<string, number> = { total: plot(r.total_cents) };
-    for (const o of options) p[o.key] = values[o.key] === undefined ? 0 : plot(values[o.key]);
-    return { day: r.balance_date, values, total: r.total_cents, flow: r.net_flow_cents, plot: p };
+    const m = byDay.get(r.balance_date);
+    return {
+      day: r.balance_date,
+      values: { savings: r.savings_cents, gic: r.gic_cents, ...r.fund_values },
+      savings: r.savings_cents,
+      gics: r.gic_cents,
+      funds: r.stock_cents,
+      total: r.total_cents,
+      putIn: m?.net_deposits_cents ?? 0,
+      earned: m?.earned_cents ?? 0,
+      flow: r.net_flow_cents,
+    } as WorthRow;
   });
   const shown = options.filter((o) =>
     out.some((r) => r.values[o.key] !== undefined && toCents(r.values[o.key]) !== 0n),
