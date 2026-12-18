@@ -157,6 +157,16 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: Home's fund rows and the kid tab bar fit with large text (Dec 18)
+
+On `block-2` only; ships with the Jan 2 front end. Screens only: no migration, no money logic, so no local time machine run (CI runs it).
+
+- **Found by** the classroom demo's checks on Linux, whose default font is wide: at 360 and 412 px with 130% text, "▼ Down 0.41% on Dec 17" left its fund row and the last tab went past the screen edge.
+- **Why our checks missed it:** they ask the page how wide the screen is, and a phone browser widens a page that is too wide. They also ran only with Windows' narrower font and three tabs.
+- **Tests first** (`e2e/layout.spec.ts`, `homeEdgeProblems` in `e2e/layoutCheck.ts`): 360 and 412 px, large text, the app's own font and a wide one, all four tabs (Wish List on), measured against the phone's real width. 3 of 4 failed on the old screens (412 px in the app's own font was already fine); 4 of 4 pass now.
+- **The fix:** tab labels capped at 4.2% of the screen's width, like Dad's menu (Dec 5), and a label still too long wraps inside its tab. Fund rows stack by their list's own width in rem, so large text stacks them too, and a long change wraps.
+- **Results:** database 2,932 of 2,932 (Fable's to-do aside), Vitest 526 of 526, end-to-end 141 of 141, lint and build clean.
+
 ### Stage 12 block 1: done, and the freeze candidate is green (Nov 30, a few days early)
 
 **Block 1 is built, reviewed and merged into main** (merge `10a529e`; Dad's OK, Nov 30). It ships in production session 1, **Sat Dec 5** (`docs/plans/dec-5-session.md`). No money function changed.

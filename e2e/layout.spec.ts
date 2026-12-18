@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { LocalDb } from '../scripts/timemachine/db.ts';
 import { kid, kidSignIn, parentSignIn } from './helpers';
-import { check, SIZES, TEXT } from './layoutCheck';
+import { check, homeEdgeProblems, SIZES, TEXT } from './layoutCheck';
 
 /** Wren's account id: the demo kid who hasn't started, for her welcome screens. */
 async function wrenAccount(): Promise<string> {
@@ -141,6 +141,36 @@ for (const size of SIZES) {
     }
   });
 }
+
+// Home's fund rows and her tab bar on the narrow phones, at large text, in the app's own font
+// and in a wide one (phones let you pick the font, and Linux's default is wide). Measured
+// against the phone's real width: a page that is too wide makes a phone browser zoom out, so
+// the general checks, which ask the page how wide the screen is, can miss it.
+const WIDE_FONT = `:root { --bb-font-body: Verdana, 'DejaVu Sans', sans-serif !important; }`;
+for (const size of SIZES.filter((s) => s.width < 480))
+  for (const font of ['own', 'wide'])
+    test(`Home's fund rows and tab bar stay on screen at ${size.width} px, large text, ${font} font`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      // All four tabs, as from launch day (the demo starts with the Wish List off).
+      await page.route('**/rest/v1/rpc/feature_enabled', (r) =>
+        r.fulfill({ status: 200, contentType: 'application/json', body: 'true' }),
+      );
+      const robin = kid('Robin');
+      await kidSignIn(page, robin.username, robin.pin);
+      await expect(page.locator('.kid__tab')).toHaveCount(4);
+      await expect(page.locator('.fund .move')).toHaveCount(3);
+      await page.addStyleTag({
+        content: `html { font-size: 130% !important; } ${font === 'wide' ? WIDE_FONT : ''}`,
+      });
+      await page.waitForTimeout(150);
+      await page.screenshot({
+        path: `test-results/layout/home-edges-${size.name}-${font}.png`,
+        fullPage: true,
+      });
+      expect(await homeEdgeProblems(page, size.width)).toEqual([]);
+    });
 
 // Dad's screens: phone first (his main device), and his PC. Opening a confirmation
 // only runs previews (always rolled back), so nothing changes.

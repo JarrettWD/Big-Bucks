@@ -398,6 +398,8 @@
   margin: 0;
 }
 .funds {
+  /* The rows stack by the list's own width in rem, so large text stacks them too. */
+  container-type: inline-size;
   display: grid;
   gap: 0.5rem;
   margin: 0;
@@ -429,6 +431,7 @@
 }
 .fund .move {
   grid-area: move;
+  min-width: 0;
 }
 .fund .spark {
   grid-area: spark;
@@ -464,8 +467,9 @@
   width: 100%;
   height: 2rem;
 }
-/* Very narrow screens or very large text: the change goes under the name. */
-@media (max-width: 380px) {
+/* Narrow screens or large text: the change goes under the name, and a long one wraps rather
+   than leaving its row. 22rem grows with the text size. */
+@container (max-width: 22rem) {
   .fund {
     grid-template-areas:
       'dot text'
@@ -475,6 +479,8 @@
   }
   .fund .move {
     text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

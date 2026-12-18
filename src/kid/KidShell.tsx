@@ -199,14 +199,14 @@ export default function KidShell({ viewing }: { viewing?: KidView }) {
                 <span aria-hidden="true" className="kid__tab-icon">
                   {t.icon}
                 </span>
-                <span>{t.label}</span>
+                <span className="kid__tab-label">{t.label}</span>
               </button>
             ) : (
               <NavLink key={t.to} to={`${view.base}${t.to}`} end={t.end} className="kid__tab">
                 <span aria-hidden="true" className="kid__tab-icon">
                   {t.icon}
                 </span>
-                <span>{t.label}</span>
+                <span className="kid__tab-label">{t.label}</span>
               </NavLink>
             ),
           )}

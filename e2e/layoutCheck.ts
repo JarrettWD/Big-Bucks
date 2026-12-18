@@ -216,6 +216,40 @@ export async function layoutProblems(page: Page): Promise<Problem[]> {
   });
 }
 
+/** Home's fund rows and her tab bar: each box, and every word in it, inside its row or tab and
+ *  inside a screen `width` px wide. */
+export async function homeEdgeProblems(page: Page, width: number): Promise<Problem[]> {
+  return page.evaluate((vw) => {
+    const problems: { what: string; where: string }[] = [];
+    const tabs = [...document.querySelectorAll('.kid__tab')];
+    const rows = [...document.querySelectorAll('.fund')];
+    if (tabs.length === 0 || rows.length === 0)
+      problems.push({
+        what: 'nothing to check',
+        where: `${tabs.length} tabs, ${rows.length} funds`,
+      });
+    for (const box of [...rows, ...tabs]) {
+      const b = box.getBoundingClientRect();
+      const where = `${box.className} "${(box.textContent ?? '').trim().slice(0, 60)}"`;
+      if (b.left < -1 || b.right > vw + 1)
+        problems.push({
+          what: `past the screen edge (${Math.round(b.left)} to ${Math.round(b.right)} of ${vw})`,
+          where,
+        });
+      const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent!.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const w of range.getClientRects())
+          if (w.left < b.left - 1 || w.right > b.right + 1 || w.right > vw + 1)
+            problems.push({ what: `"${n.textContent!.trim()}" spills out`, where });
+      }
+    }
+    return problems;
+  }, width);
+}
+
 export async function check(page: Page, file: string, scale: number) {
   if (scale !== 1)
     await page.addStyleTag({ content: `html { font-size: ${scale * 100}% !important; }` });

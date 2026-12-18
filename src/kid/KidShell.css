@@ -86,7 +86,9 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
+  min-width: 0;
   min-height: 64px;
+  padding: 0.25rem;
   color: var(--bb-ink-soft);
   font-size: 0.85rem;
   font-weight: 600;
@@ -94,6 +96,15 @@
 }
 .kid__tab-icon {
   font-size: 1.4rem;
+  line-height: 1.2;
+}
+/* Like Dad's menu (2026-12-05): grows with large text, but never past 4.2% of the screen's
+   width, and a label that is still too long wraps inside its tab, so four tabs always fit. */
+.kid__tab-label {
+  max-width: 100%;
+  font-size: min(1em, 4.2vw);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .kid__tab.active {
   color: var(--bb-purple);
