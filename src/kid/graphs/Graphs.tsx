@@ -531,7 +531,7 @@ function GrowthGraph({ base }: { base: Base }) {
                   <DayAxis days={rows.map((r) => r.day)} format={(d) => formatDate(d, base.year)} />
                   <ValueAxis
                     ticks={ticks}
-                    format={(v) => (unit === 'pct' ? `${v}%` : axisDollars(v))}
+                    format={(v) => (unit === 'pct' ? `${v}%`.replace('-', '−') : axisDollars(v))}
                   />
                   <ReferenceLine y={0} stroke={chartColour('guide')} />
                   <Tooltip

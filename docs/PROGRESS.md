@@ -176,6 +176,7 @@ Dad picked Buck's version of the graph mock-ups. Styling only, plus one small re
 - **"You paid $438.22 a unit"** (the dashed line) comes from `kid_fund_paid` (migration `20261218000000_fund_paid.sql`): her average cost for one unit, the same average a sale uses for "Those units cost you…". Read-only. It says "a unit" because "You paid" alone already means her total. No line when she holds none, or when what's left cost under $1.00 (whole-cent rounding would bend the average).
   - **Tests first:** 18 known answers (buys, a sale, a 2-for-1 split, a fixed close's free units, all sold, access). The time machine has a new check, "What she paid per unit matches every sale".
 - **Chart checks** (`e2e/charts.spec.ts`): at all six sizes, normal and large text, no word is cut off or on top of another, no mark is cut off, and the price line never crosses "You paid"; each option keeps one colour across ranges and charts.
+- **Tapping a chart** no longer draws the browser's black outline around it (seen in the final screenshots; its check failed first). After this last styling fix the 40 screen checks were re-run, not the whole end-to-end suite.
 - **Dark mode:** the dark chart colours are chosen and tested but nothing switches them on. Full dark mode stays on the after-launch list.
 - **Results:** database 2,950 of 2,950, Vitest 543 of 543, end-to-end 152 of 152, time machine 21 of 21, CI #169 green.
 - **Production:** the migration joins block 2's on the January 2 list.

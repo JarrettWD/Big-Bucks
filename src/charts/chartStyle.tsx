@@ -116,6 +116,7 @@ const CSS = `
 :root[data-theme='dark']{${vars(DARK, '')}${vars(DARK_SERIES, 's-')}}
 .ch-figure{position:relative;margin:0;min-width:0;font-family:var(--ch-font);font-variant-numeric:tabular-nums;}
 .ch-figure .recharts-surface:focus-visible,.ch-figure .recharts-wrapper:focus-visible{outline:3px solid #ffd166;outline-offset:2px;}
+.ch-figure .recharts-surface :focus{outline:none;}
 .ch-rem{position:absolute;width:1rem;height:0;visibility:hidden;}
 .ch-label{font-size:${LABEL}rem;fill:var(--ch-soft);paint-order:stroke;stroke:var(--ch-card);stroke-width:4px;stroke-linejoin:round;}
 .ch-label--paid{font-weight:600;}

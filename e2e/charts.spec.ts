@@ -217,6 +217,14 @@ test('tapping a chart shows that day at the top, in a dark box', async ({ page }
   await page.touchscreen.tap(b.x + b.width / 3, b.y + b.height / 2);
   await expect(page.locator('.ch-tip')).toBeVisible();
   await expect(page.locator('.ch-tip__big')).toHaveText(/^\$\d/);
+  // No browser outline around the shape she tapped (it drew a black box over the chart).
+  const outlined = await page.evaluate(() => {
+    const e = document.activeElement!;
+    return e.closest('.ch-figure') && getComputedStyle(e).outlineStyle !== 'none'
+      ? e.outerHTML.slice(0, 80)
+      : '';
+  });
+  expect(outlined).toBe('');
   const t = (await page.locator('.ch-tip').boundingBox())!;
   expect(t.y - b.y).toBeLessThan(6);
   await expect(page.locator('.ch-tip')).toHaveCSS('background-color', 'rgb(31, 22, 64)');
