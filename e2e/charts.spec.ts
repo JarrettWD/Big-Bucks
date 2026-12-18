@@ -1,0 +1,223 @@
+// The charts' look (src/charts/chartStyle.tsx) against the LOCAL Supabase (demo data): every
+// label stays on its chart and clear of the others, the price line never crosses the "You paid"
+// label, each thing keeps its colour, and the figures are the database's. Read-only, so it runs
+// with the layout checks.
+import { expect, test, type Page } from '@playwright/test';
+import { LocalDb } from '../scripts/timemachine/db.ts';
+import { formatCents } from '../src/lib/money.ts';
+import { formatPrice, signedPct } from '../src/kid/graphs/graphData.ts';
+import { kid, kidSignIn } from './helpers';
+import { check, SIZES, TEXT } from './layoutCheck';
+
+const ROBIN = `(select account_id from public.profiles where username = 'demo_robin')`;
+async function one<T>(sql: string): Promise<T> {
+  const db = await LocalDb.connect();
+  try {
+    return ((await db.q(sql)) as T[])[0];
+  } finally {
+    await db.close();
+  }
+}
+async function signIn(page: Page) {
+  const robin = kid('Robin');
+  await kidSignIn(page, robin.username, robin.pin);
+  await expect(page.getByText('Hi, Robin!')).toBeVisible();
+}
+
+/** What's wrong inside each chart: words off the edge, on top of each other, or under the line. */
+async function chartProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const figures = [...document.querySelectorAll('.ch-figure')];
+    if (figures.length === 0) out.push('no chart to check');
+    for (const f of figures) {
+      const svg = f.querySelector('svg.recharts-surface');
+      if (!svg) {
+        out.push('no drawing');
+        continue;
+      }
+      const box = svg.getBoundingClientRect();
+      const words = [...svg.querySelectorAll('text')].map((t) => ({
+        what: t.textContent ?? '',
+        paid: t.classList.contains('ch-label--paid'),
+        r: t.getBoundingClientRect(),
+      }));
+      for (const w of words)
+        if (
+          w.r.left < box.left - 1 ||
+          w.r.right > box.right + 1 ||
+          w.r.top < box.top - 1 ||
+          w.r.bottom > box.bottom + 1
+        )
+          out.push(`"${w.what}" is cut off`);
+      for (const m of svg.querySelectorAll('.ch-mark, .ch-latest')) {
+        const r = m.getBoundingClientRect();
+        if (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1)
+          out.push('a mark is cut off');
+      }
+      words.forEach((a, i) =>
+        words.slice(i + 1).forEach((b) => {
+          if (
+            a.r.left < b.r.right - 1 &&
+            b.r.left < a.r.right - 1 &&
+            a.r.top < b.r.bottom - 2 &&
+            b.r.top < a.r.bottom - 2
+          )
+            out.push(`"${a.what}" is on top of "${b.what}"`);
+        }),
+      );
+      // Walk along the price line and look for a point inside the "You paid" label.
+      const paid = words.find((w) => w.paid);
+      const line = svg.querySelector<SVGPathElement>('path.recharts-line-curve');
+      if (paid && line) {
+        const m = line.getScreenCTM()!;
+        for (let d = 0; d <= line.getTotalLength(); d += 1) {
+          const p = line.getPointAtLength(d).matrixTransform(m);
+          if (
+            p.x > paid.r.left &&
+            p.x < paid.r.right &&
+            p.y > paid.r.top + 1 &&
+            p.y < paid.r.bottom - 1
+          ) {
+            out.push('the price line crosses "You paid"');
+            break;
+          }
+        }
+      }
+    }
+    return out;
+  });
+}
+
+for (const size of SIZES)
+  test(`charts: words stay put at ${size.name}, normal and large text`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await signIn(page);
+    for (const text of TEXT) {
+      const look = async (name: string) => {
+        await expect(page.locator('.ch-figure svg.recharts-surface').first()).toBeVisible();
+        await check(page, `charts-${name}-${size.name}-${text.name}`, text.scale);
+        expect(await chartProblems(page), `${name}, ${text.name}`).toEqual([]);
+      };
+      for (const g of ['worth', 'growth', 'money', 'mix']) {
+        await page.goto(`./kid/graphs?g=${g}`);
+        await expect(page.locator('.ch-figure svg').first()).toBeVisible();
+        await look(g);
+      }
+      await page.goto('./kid/graphs?g=worth');
+      await page.getByRole('button', { name: '1 year' }).click();
+      await look('worth-1y');
+      await page.goto('./kid/graphs?g=funds');
+      for (const fund of ['Dow Jones', 'Nasdaq-100', 'TSX']) {
+        await page.locator('.ch-pill', { hasText: fund }).click();
+        for (const range of ['1 month', '3 months', '6 months', 'Since your first buy']) {
+          const button = page.getByRole('button', { name: range });
+          if (!(await button.isVisible())) continue;
+          await button.click();
+          await expect(page.locator('.ch-head__value')).toBeVisible();
+          await look(`fund-${fund}-${range}`.replace(/ /g, '-'));
+        }
+      }
+    }
+  });
+
+test('a fund: the latest price big, its change, and what she paid per unit', async ({ page }) => {
+  await signIn(page);
+  await page.goto('./kid/graphs?g=funds');
+  for (const [name, id] of [
+    ['Dow Jones', 'dow'],
+    ['Nasdaq-100', 'nasdaq100'],
+    ['TSX', 'tsx'],
+  ]) {
+    const { c, paid } = await one<{
+      c: { closes: { c: number; pct: number }[]; change_pct: number };
+      paid: { paid_cents: number } | null;
+    }>(`select public.fund_chart(${ROBIN}, '${id}',
+          (public.graph_ranges(${ROBIN}) -> 'fund' ->> '3M')::date) as c,
+        public.kid_fund_paid(${ROBIN}, '${id}') as paid`);
+    await page.locator('.ch-pill', { hasText: name }).click();
+    await expect(page.locator('.ch-head__value')).toHaveText(
+      formatPrice(c.closes[c.closes.length - 1].c),
+    );
+    await expect(page.locator('.ch-head__change')).toContainText(signedPct(c.change_pct));
+    const label = page.locator('.ch-label--paid');
+    if (paid) await expect(label).toHaveText(`You paid ${formatCents(paid.paid_cents)} a unit`);
+    else await expect(label).toHaveCount(0);
+    // It's a price, so it isn't drawn on the percent chart.
+    await page.getByRole('button', { name: 'Percent' }).click();
+    await expect(label).toHaveCount(0);
+    await page.getByRole('button', { name: 'Dollars' }).click();
+  }
+});
+
+test('if what she paid can’t load, the chart still shows, without the line', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/kid_fund_paid', (r) => r.fulfill({ status: 500, body: '{}' }));
+  await signIn(page);
+  await page.goto('./kid/graphs?g=funds');
+  await expect(page.locator('.ch-head__value')).toBeVisible();
+  await expect(page.locator('.recharts-line-curve')).toHaveCount(1);
+  await expect(page.locator('.ch-label--paid')).toHaveCount(0);
+});
+
+test('each thing keeps its colour in every range and on every chart', async ({ page }) => {
+  await signIn(page);
+  await page.goto('./kid/graphs?g=growth');
+  const colours = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll('.key .key__item')].map((li) => [
+          li.querySelector('.ch-key__name')!.textContent,
+          getComputedStyle(li.querySelector('svg > :last-child')!).stroke,
+        ]),
+      ),
+    );
+  const seen: Record<string, string> = {};
+  for (const range of ['1 month', '3 months', '1 year', 'All of it']) {
+    await page.getByRole('button', { name: range }).click();
+    await expect(page.locator('.key__item').first()).toBeVisible();
+    for (const [name, colour] of Object.entries(await colours())) {
+      expect(colour, `${name}, ${range}`).toBe(seen[name] ?? colour);
+      seen[name] = colour;
+    }
+  }
+  expect(new Set(Object.values(seen)).size, 'no two the same').toBe(Object.keys(seen).length);
+  await page.goto('./kid/graphs?g=mix');
+  const rows = page.locator('.ch-legend__row');
+  await expect(rows.first()).toBeVisible();
+  for (const row of await rows.all()) {
+    const name = (await row.locator('.ch-legend__name').textContent())!;
+    const dot = await row
+      .locator('.ch-legend__dot')
+      .evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(dot, name).toBe(seen[name]);
+  }
+});
+
+test('the donut: tapping a row shows it in the middle and dims the rest', async ({ page }) => {
+  await signIn(page);
+  await page.goto('./kid/graphs?g=mix');
+  const rows = page.locator('.ch-legend__row');
+  await expect(page.locator('.ch-donut__mid')).toContainText('Total');
+  await rows.nth(1).click();
+  const name = (await rows.nth(1).locator('.ch-legend__name').textContent())!;
+  const money = (await rows.nth(1).locator('.ch-legend__money').textContent())!;
+  await expect(page.locator('.ch-donut__mid')).toHaveText(`${name}${money}`);
+  await expect(rows.first()).toHaveCSS('opacity', '0.35');
+  await expect(rows.nth(1)).toHaveCSS('opacity', '1');
+});
+
+test('tapping a chart shows that day at the top, in a dark box', async ({ page }) => {
+  await signIn(page);
+  await page.goto('./kid/graphs?g=funds');
+  const chart = page.locator('.ch-figure');
+  await expect(page.locator('.recharts-line-curve')).toBeVisible();
+  await chart.scrollIntoViewIfNeeded();
+  const b = (await chart.boundingBox())!;
+  await page.touchscreen.tap(b.x + b.width / 3, b.y + b.height / 2);
+  await expect(page.locator('.ch-tip')).toBeVisible();
+  await expect(page.locator('.ch-tip__big')).toHaveText(/^\$\d/);
+  const t = (await page.locator('.ch-tip').boundingBox())!;
+  expect(t.y - b.y).toBeLessThan(6);
+  await expect(page.locator('.ch-tip')).toHaveCSS('background-color', 'rgb(31, 22, 64)');
+});

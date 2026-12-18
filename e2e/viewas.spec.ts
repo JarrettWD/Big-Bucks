@@ -126,7 +126,7 @@ test('her Graphs show what she sees', async ({ page }) => {
   await viewRobin(page);
   await page.getByRole('link', { name: 'Graphs' }).click();
   await page.getByRole('tab', { name: /Mix/ }).click();
-  const shown = page.locator('.mix');
+  const shown = page.locator('.ch-donut');
   for (const m of mix)
     await expect(shown.locator('li', { hasText: m.name })).toContainText(`${m.mix_pct}%`);
   await page.getByRole('tab', { name: /Funds/ }).click();

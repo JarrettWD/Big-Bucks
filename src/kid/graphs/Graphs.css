@@ -126,67 +126,7 @@
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
 }
-.choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border-radius: 14px;
-  background: var(--bb-purple-tint);
-  max-width: 100%;
-}
-.choice__btn {
-  min-height: 48px;
-  min-width: 48px;
-  padding: 0.25rem 0.8rem;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--bb-purple);
-  font-weight: 700;
-  font-size: 1rem;
-}
-.choice__btn[aria-pressed='true'] {
-  background: var(--bb-purple);
-  color: var(--bb-white);
-}
-
-/* The chart itself */
-.graph__figure {
-  margin: 0;
-  min-width: 0;
-}
-.graph__figure .recharts-surface:focus-visible,
-.graph__figure .recharts-wrapper:focus-visible {
-  outline: 3px solid var(--bb-gold);
-  outline-offset: 2px;
-}
-
-/* The key: each colour named */
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.key__item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--bb-ink);
-}
-.key__name {
-  font-weight: 600;
-}
-.key__value {
-  color: var(--bb-ink);
-}
-.swatch {
-  flex: none;
-}
+/* How the charts themselves look is all in src/charts/chartStyle.tsx. */
 .flowkey {
   display: flex;
   flex-wrap: wrap;
@@ -202,52 +142,6 @@
 }
 .flowkey__why {
   flex-basis: 100%;
-}
-
-/* Tooltip */
-.tip {
-  max-width: 16rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 12px;
-  background: var(--bb-white);
-  border: 2px solid var(--bb-purple-soft);
-  color: var(--bb-ink);
-  box-shadow: 0 4px 16px rgb(31 22 64 / 0.15);
-}
-.tip p {
-  margin: 0;
-}
-.tip__title {
-  font-weight: 700;
-  margin-bottom: 0.25rem !important;
-}
-.tip__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-
-/* My mix: the donut beside its key from 560 px */
-.mix {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  align-items: center;
-}
-@media (min-width: 560px) {
-  .mix {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-.mix__figure {
-  margin: 0;
-  min-width: 0;
-}
-.key--mix {
-  flex-direction: column;
 }
 
 /* GIC ladder */

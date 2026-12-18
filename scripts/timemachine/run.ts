@@ -993,6 +993,8 @@ async function comparePostings(
       });
   }
 
+  await comparePaid(db, rows, accounts);
+
   const count = (ps: Posting[]) => {
     const m = new Map<string, number>();
     for (const p of ps) m.set(postingKey(p), (m.get(postingKey(p)) ?? 0) + 1);
@@ -1012,6 +1014,66 @@ async function comparePostings(
     'Every posted amount matches (rounded up)',
     !mismatchCount.has('Every posted amount matches (rounded up)'),
     `${dbPostings.length} ledger events: ${[...byKind].map(([k, n]) => `${n} ${k.replace(/_/g, ' ')}`).join(', ')}`,
+  );
+}
+
+/**
+ * "You paid" (2026-12-18): average cost worked out here from her ledger lines, with exact
+ * fractions. Every sale must take out the average × its units (the cost she's shown), and
+ * kid_fund_paid must give the same average for what she holds at the end.
+ */
+async function comparePaid(
+  db: LocalDb,
+  rows: {
+    account_id: string;
+    vehicle: string;
+    amount_cents: string;
+    units: string | null;
+    fund_id: string | null;
+    posting_key: string | null;
+  }[],
+  accounts: Record<string, string>,
+): Promise<void> {
+  const name = 'What she paid per unit matches every sale';
+  const held = new Map<string, { units: Q; cost: bigint }>();
+  let sales = 0;
+  for (const r of rows) {
+    if (r.vehicle !== 'stock') continue;
+    const key = `${r.account_id}|${r.fund_id}`;
+    const h = held.get(key) ?? { units: Q.ZERO, cost: 0n };
+    const units = Q.dec(r.units!);
+    if (r.posting_key?.startsWith('trade:') && units.sign() < 0) {
+      const sold = Q.ZERO.sub(units);
+      const share = Q.of(h.cost).mul(sold).div(h.units).round();
+      const cost = sold.eq(h.units) ? h.cost : share < 1n ? 1n : share > h.cost ? h.cost : share;
+      sales++;
+      if (h.cost > 0n && cost !== -BigInt(r.amount_cents))
+        differ(
+          name,
+          `${r.posting_key}: shown ${cents(-BigInt(r.amount_cents))}, average ${cents(cost)}`,
+        );
+    }
+    held.set(key, { units: h.units.add(units), cost: h.cost + BigInt(r.amount_cents) });
+  }
+  let holdings = 0;
+  for (const acct of Object.values(accounts))
+    for (const f of FUNDS) {
+      const h = held.get(`${acct}|${f}`);
+      const [r] = await db.q<{ paid: string | null }>(
+        `select public.kid_fund_paid($1, $2) ->> 'paid_cents' as paid`,
+        [acct, f],
+      );
+      const want =
+        h && h.units.sign() > 0 && h.cost >= 100n
+          ? Q.of(h.cost).div(h.units).round().toString()
+          : null;
+      if (want !== null) holdings++;
+      if (r.paid !== want) differ(name, `${f}: database ${r.paid}, worked out here ${want}`);
+    }
+  record(
+    name,
+    !mismatchCount.has(name) && sales > 0 && holdings > 0,
+    `${sales} sales and ${holdings} holdings at the end`,
   );
 }
 

@@ -201,6 +201,13 @@ export const FUND_PCT_LABEL = 'The fund’s change while you had it';
 export const MONEY_LABEL = 'Your money’s change';
 export const WORTH_LABEL = 'Worth now';
 export const PAID_LABEL = 'You paid';
+/** On the dashed line: what she paid for one unit ("You paid" alone is her total, above). */
+export function paidEach(cents: Cents): string {
+  return `${PAID_LABEL} ${formatCents(cents)} a unit`;
+}
+export const PAID_KEY = 'What you paid for one unit, on average';
+/** After the fund's change, beside its price. */
+export const OVER_TIME = 'over the time shown';
 
 export interface FundFigures {
   /** Labelled figures: the fund's change and her money's change. */
@@ -211,7 +218,8 @@ export interface FundFigures {
   why?: string;
 }
 
-const sign = (v: number | string | bigint) => {
+/** −1, 0 or 1. */
+export const sign = (v: number | string | bigint) => {
   const s = String(v).trim();
   if (/^-?0*(\.0*)?$/.test(s)) return 0;
   return s.startsWith('-') ? -1 : 1;

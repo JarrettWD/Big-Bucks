@@ -126,7 +126,7 @@ for (const size of SIZES) {
       // with its big market days.
       for (const g of ['worth', 'growth', 'money', 'mix', 'gics', 'funds']) {
         await page.goto(`./kid/graphs?g=${g}`);
-        await expect(page.locator('.graph__figure, .ladder, .mix').first()).toBeVisible();
+        await expect(page.locator('.graph__figure, .ladder, .ch-donut').first()).toBeVisible();
         await check(page, `graphs-${g}-${size.name}-${text.name}`, text.scale);
       }
       await page.goto('./kid/graphs?g=growth');
@@ -279,7 +279,7 @@ for (const size of SIZES) {
       await check(page, `viewas-notices-${size.name}-${text.name}`, text.scale);
       for (const g of ['worth', 'mix', 'funds']) {
         await page.goto(`./parent/view/${robin}/graphs?g=${g}`);
-        await expect(page.locator('.graph__figure, .ladder, .mix').first()).toBeVisible();
+        await expect(page.locator('.graph__figure, .ladder, .ch-donut').first()).toBeVisible();
         await check(page, `viewas-graphs-${g}-${size.name}-${text.name}`, text.scale);
       }
     }

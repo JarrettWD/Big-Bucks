@@ -17,25 +17,38 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Area, AreaChart, ComposedChart, Line, LineChart, ReferenceLine, Tooltip } from 'recharts';
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ComposedChart,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+  ACTIVE_DOT,
+  CHART_MARGIN,
+  chartColour,
+  ChartFigure,
+  ChartGrid,
+  ChartHeadline,
+  ChartKey,
+  ChartTip,
+  DayAxis,
+  Donut,
+  FillFade,
+  FlowMark,
+  GuideLine,
+  GuideSwatch,
+  LatestDot,
+  LINE,
+  needsOutline,
+  niceTicks,
+  Pills,
+  seriesColour,
+  Swatch,
+  TIP,
+  TradeMark,
+  useFillId,
+  ValueAxis,
+  type MarkKind,
+} from '../../charts/chartStyle';
 import { Explain } from '../../components/Glossary';
 import { Updating } from '../../components/Updating';
-import { INK, MOVE } from '../../lib/colours';
+import { INK } from '../../lib/colours';
 import { daysBetween, formatDate, formatRate, termLabel } from '../../lib/format';
 import { formatCents, toCents, type Cents } from '../../lib/money';
 import { supabase } from '../../lib/supabase';
@@ -59,6 +72,7 @@ import {
   worthRows,
   type DailyBalance,
   type FundChart,
+  type FundPaid,
   type FundInfo,
   type FundRange,
   type FundRow,
@@ -77,9 +91,6 @@ import '../learn/Learn.css';
 import { fundLabel, optionName, unitPriceLine } from '../fundNames';
 import '../home/Home.css';
 import './Graphs.css';
-
-const CHART_HEIGHT = 280;
-const SAVINGS_OUTLINE = INK.outline;
 
 // ---------------------------------------------------------------- data loading
 
@@ -273,36 +284,6 @@ function Loaded<R>({
   return <>{children(q.data)}</>;
 }
 
-/** A row of buttons where one is chosen (ranges, $ / %, which fund). */
-function Choice<K extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { key: K; short: string; long: string }[];
-  value: K;
-  onChange: (k: K) => void;
-}) {
-  return (
-    <div className="choice" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button
-          key={o.key}
-          type="button"
-          className="choice__btn"
-          aria-pressed={o.key === value}
-          aria-label={o.short === o.long ? undefined : o.long}
-          onClick={() => onChange(o.key)}
-        >
-          {o.short}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function RangeChoice<K extends WorthRange | FundRange>({
   ranges,
   value,
@@ -313,7 +294,7 @@ function RangeChoice<K extends WorthRange | FundRange>({
   onChange: (k: K) => void;
 }) {
   return (
-    <Choice
+    <Pills
       label={T.RANGE_GROUP}
       options={ranges.map((r) => ({ key: r, ...T.RANGE_LABEL[r] }))}
       value={value}
@@ -325,7 +306,7 @@ function RangeChoice<K extends WorthRange | FundRange>({
 type Unit = 'pct' | 'cents';
 function UnitChoice({ value, onChange }: { value: Unit; onChange: (u: Unit) => void }) {
   return (
-    <Choice
+    <Pills
       label={T.UNIT_GROUP}
       options={[
         { key: 'cents' as Unit, ...T.UNIT_DOLLARS },
@@ -337,60 +318,17 @@ function UnitChoice({ value, onChange }: { value: Unit; onChange: (u: Unit) => v
   );
 }
 
-/** A small sample of a series' mark: a line (with its pattern) or a filled square. */
-function Swatch({
-  o,
-  kind,
-}: {
-  o: { colour: string; dash?: string; key?: string };
-  kind: 'line' | 'fill';
-}) {
-  const outline = o.key === 'savings';
-  return (
-    <svg className="swatch" width="28" height="14" viewBox="0 0 28 14" aria-hidden="true">
-      {kind === 'fill' ? (
-        <rect
-          x="4"
-          y="1"
-          width="20"
-          height="12"
-          rx="3"
-          fill={o.colour}
-          stroke={outline ? SAVINGS_OUTLINE : o.colour}
-          strokeWidth={outline ? 1.5 : 0}
-        />
-      ) : (
-        <>
-          {outline && (
-            <line x1="1" y1="7" x2="27" y2="7" stroke={SAVINGS_OUTLINE} strokeWidth="5.5" />
-          )}
-          <line
-            x1="1"
-            y1="7"
-            x2="27"
-            y2="7"
-            stroke={o.colour}
-            strokeWidth="3"
-            strokeDasharray={o.dash || undefined}
-          />
-        </>
-      )}
-    </svg>
-  );
-}
-
 /** The key: each series named beside its mark, with a figure. */
 function Key({ items }: { items: { o: OptionInfo; kind: 'line' | 'fill'; value?: string }[] }) {
   return (
-    <ul className="key">
-      {items.map(({ o, kind, value }) => (
-        <li key={o.key} className="key__item">
-          <Swatch o={o} kind={kind} />
-          <span className="key__name">{o.name}</span>{' '}
-          {value && <span className="key__value">{value}</span>}
-        </li>
-      ))}
-    </ul>
+    <ChartKey
+      items={items.map(({ o, kind, value }) => ({
+        id: o.key,
+        mark: <Swatch o={o} kind={kind} />,
+        name: o.name,
+        value,
+      }))}
+    />
   );
 }
 
@@ -453,86 +391,44 @@ function Head({ labels }: { labels: string[] }) {
   );
 }
 
-/** The chart area: a figure with its sentence for screen readers, keyboard-explorable. */
-function Figure({ label, children }: { label: string; children: ReactNode }) {
+/** The chart area, with its sentence for screen readers (its look: src/charts/chartStyle.tsx). */
+function Figure({ label, children }: { label: string; children: React.ReactElement }) {
   return (
-    <figure className="graph__figure" aria-label={label}>
-      <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
-        {children as React.ReactElement}
-      </ResponsiveContainer>
-    </figure>
+    <ChartFigure className="graph__figure" label={label}>
+      {children}
+    </ChartFigure>
   );
 }
 
-/** A tooltip box: the day, then lines of text (the chart's own words, never colour alone). */
-function Tip({
-  title,
-  lines,
-}: {
-  title: string;
-  lines: { name: string; value: string; o?: OptionInfo }[];
-}) {
-  return (
-    <div className="tip">
-      <p className="tip__title">{title}</p>
-      {lines.map((l) => (
-        <p key={l.name} className="tip__line">
-          {l.o && <Swatch o={l.o} kind="line" />}
-          <span>{l.name}</span>
-          <strong>{l.value}</strong>
-        </p>
-      ))}
-    </div>
-  );
-}
-
-const axisProps = {
-  tick: { fill: INK.inkSoft, fontSize: 12 },
-  tickLine: false,
-  axisLine: { stroke: '#d9d4ec' },
-} as const;
-
-function xAxis(year: number) {
-  return (
-    <XAxis
-      dataKey="day"
-      {...axisProps}
-      minTickGap={28}
-      tickFormatter={(d: string) => formatDate(d, year)}
-    />
-  );
-}
-
-/** A dot on a day money moved in or out. Filled for in, hollow for out. */
-function flowDot(flowOf: (payload: unknown) => Cents | undefined, colour: string) {
+/** A mark on a day money moved in (filled) or out (hollow). Where no mark means that, a dot on the
+ *  latest value instead: never both on one chart, or the latest would read as money in. */
+function flowDot(
+  flowOf: (payload: unknown) => Cents | undefined,
+  colour: string,
+  latest?: { index: number; colour: string },
+) {
   return (props: { cx?: number; cy?: number; payload?: unknown; index?: number }) => {
-    const f = props.payload === undefined ? undefined : flowOf(props.payload);
-    if (f === undefined || props.cx === undefined || props.cy === undefined || toCents(f) === 0n)
-      return <g key={props.index} />;
-    const into = toCents(f) > 0n;
-    return (
-      <circle
-        key={props.index}
-        cx={props.cx}
-        cy={props.cy}
-        r={5}
-        fill={into ? colour : '#fff'}
-        stroke={into ? '#fff' : colour}
-        strokeWidth={2.5}
-      />
-    );
+    const { cx, cy, payload, index } = props;
+    if (payload === undefined || cx === undefined || cy === undefined || cy === null)
+      return <g key={index} />;
+    const f = toCents(flowOf(payload) ?? 0);
+    if (f !== 0n) return <FlowMark key={index} cx={cx} cy={cy} into={f > 0n} colour={colour} />;
+    if (latest && index === latest.index)
+      return <LatestDot key={index} cx={cx} cy={cy} colour={latest.colour} />;
+    return <g key={index} />;
   };
 }
 
-function FlowKey({ colour }: { colour: string }) {
+function FlowKey() {
+  const colour = chartColour('ink');
   return (
     <p className="flowkey">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="5" fill={colour} stroke="#fff" strokeWidth="2" />
+        <FlowMark cx={8} cy={8} into colour={colour} />
       </svg>
       <span>{T.DOT_IN}</span>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="5" fill="#fff" stroke={colour} strokeWidth="2.5" />
+        <FlowMark cx={8} cy={8} into={false} colour={colour} />
       </svg>
       <span>{T.DOT_OUT}</span>
       <span className="flowkey__why">{T.DOT_KEY}</span>
@@ -559,19 +455,21 @@ function WorthGraph({ base }: { base: Base }) {
           const { rows, shown } = worthRows(d, base.options);
           const last = rows[rows.length - 1];
           const data = rows.map((r) => ({ day: r.day, ...r.plot, flow: r.flow }));
+          const ticks = niceTicks([0, ...rows.map((r) => r.plot.total)], 100);
           return (
             <>
               <Figure label={`${T.HEADING.worth}: ${formatCents(last.total)} today`}>
-                <AreaChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: 4 }}>
-                  <CartesianGrid vertical={false} stroke="#ebe7f7" />
-                  {xAxis(base.year)}
-                  <YAxis {...axisProps} width={64} tickFormatter={axisDollars} />
+                <AreaChart data={data} margin={CHART_MARGIN}>
+                  <ChartGrid />
+                  <DayAxis days={data.map((r) => r.day)} format={(d) => formatDate(d, base.year)} />
+                  <ValueAxis ticks={ticks} format={axisDollars} />
                   <Tooltip
+                    {...TIP}
                     content={({ active, label }) => {
                       const r = rows.find((x) => x.day === label);
                       if (!active || !r) return null;
                       return (
-                        <Tip
+                        <ChartTip
                           title={formatDate(r.day, base.year)}
                           lines={[
                             ...shown.map((o) => ({
@@ -595,9 +493,9 @@ function WorthGraph({ base }: { base: Base }) {
                       dataKey={o.key}
                       name={o.name}
                       stackId="worth"
-                      stroke={o.key === 'savings' ? SAVINGS_OUTLINE : '#fff'}
-                      strokeWidth={o.key === 'savings' ? 1.5 : 2}
-                      fill={o.colour}
+                      stroke={chartColour(needsOutline(o.key) ? 'outline' : 'card')}
+                      strokeWidth={needsOutline(o.key) ? 1.5 : 2}
+                      fill={seriesColour(o.key, o.colour)}
                       fillOpacity={0.9}
                       isAnimationActive={false}
                     />
@@ -608,7 +506,7 @@ function WorthGraph({ base }: { base: Base }) {
                     legendType="none"
                     tooltipType="none"
                     isAnimationActive={false}
-                    dot={flowDot((p) => (p as { flow: Cents }).flow, INK.ink)}
+                    dot={flowDot((p) => (p as { flow: Cents }).flow, chartColour('ink'))}
                     activeDot={false}
                   />
                 </AreaChart>
@@ -620,7 +518,7 @@ function WorthGraph({ base }: { base: Base }) {
                   value: formatCents(last.values[o.key] ?? 0),
                 }))}
               />
-              <FlowKey colour={INK.ink} />
+              <FlowKey />
               <TableToggle caption={T.HEADING.worth}>
                 <Head
                   labels={[T.COL_DAY, ...shown.map((o) => o.name), T.COL_TOTAL, T.COL_IN_OUT]}
@@ -678,26 +576,30 @@ function GrowthGraph({ base }: { base: Base }) {
           const show = (p: GrowthPoint) => T.growthKey(p.growth_pct, p.earned_cents, unit);
           const pick = (o: OptionInfo) => (r: (typeof rows)[number]) =>
             unit === 'pct' ? r.pct[o.key] : r.cents[o.key];
+          const ticks = niceTicks(
+            [0, ...shown.flatMap((o) => rows.map(pick(o))).filter((v) => v !== undefined)],
+            unit === 'pct' ? 0 : 100,
+          );
           return (
             <>
               <Figure
                 label={`${T.HEADING.growth}: ${shown.map((o) => `${o.name} ${show(last[o.key])}`).join(', ')}`}
               >
-                <LineChart data={rows} margin={{ top: 12, right: 12, bottom: 0, left: 4 }}>
-                  <CartesianGrid vertical={false} stroke="#ebe7f7" />
-                  {xAxis(base.year)}
-                  <YAxis
-                    {...axisProps}
-                    width={64}
-                    tickFormatter={(v: number) => (unit === 'pct' ? `${v}%` : axisDollars(v))}
+                <LineChart data={rows} margin={CHART_MARGIN}>
+                  <ChartGrid />
+                  <DayAxis days={rows.map((r) => r.day)} format={(d) => formatDate(d, base.year)} />
+                  <ValueAxis
+                    ticks={ticks}
+                    format={(v) => (unit === 'pct' ? `${v}%` : axisDollars(v))}
                   />
-                  <ReferenceLine y={0} stroke={INK.inkSoft} />
+                  <ReferenceLine y={0} stroke={chartColour('guide')} />
                   <Tooltip
+                    {...TIP}
                     content={({ active, label }) => {
                       const r = rows.find((x) => x.day === label);
                       if (!active || !r) return null;
                       return (
-                        <Tip
+                        <ChartTip
                           title={formatDate(r.day, base.year)}
                           lines={shown
                             .filter((o) => r.points[o.key])
@@ -714,18 +616,18 @@ function GrowthGraph({ base }: { base: Base }) {
                     }}
                   />
                   {shown
-                    .filter((o) => o.key === 'savings')
+                    .filter((o) => needsOutline(o.key))
                     .map((o) => (
                       <Line
                         key="savings-outline"
                         dataKey={pick(o)}
-                        stroke={SAVINGS_OUTLINE}
-                        strokeWidth={5.5}
+                        {...LINE}
+                        stroke={chartColour('outline')}
+                        strokeWidth={4}
                         dot={false}
                         activeDot={false}
                         legendType="none"
                         tooltipType="none"
-                        isAnimationActive={false}
                       />
                     ))}
                   {shown.map((o) => (
@@ -733,21 +635,20 @@ function GrowthGraph({ base }: { base: Base }) {
                       key={o.key}
                       dataKey={pick(o)}
                       name={o.name}
-                      stroke={o.colour}
-                      strokeWidth={3}
+                      {...LINE}
+                      stroke={seriesColour(o.key, o.colour)}
                       strokeDasharray={o.dash || undefined}
-                      isAnimationActive={false}
                       dot={flowDot(
                         (r) => (r as (typeof rows)[number]).points[o.key]?.flow_cents,
-                        o.colour,
+                        seriesColour(o.key, o.colour),
                       )}
-                      activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
+                      activeDot={ACTIVE_DOT}
                     />
                   ))}
                 </LineChart>
               </Figure>
               <Key items={shown.map((o) => ({ o, kind: 'line', value: show(last[o.key]) }))} />
-              <FlowKey colour={INK.ink} />
+              <FlowKey />
               {shown.some((o) => o.key === 'savings') && (
                 <p className="muted savings-steps">{T.SAVINGS_STEPS}</p>
               )}
@@ -789,6 +690,7 @@ const MONEY_IN: OptionInfo = {
 const TOTAL_LINE: OptionInfo = { key: 'total', name: T.LINE_TOTAL, colour: '#5B3FD1', dash: '' };
 
 function MoneyGraph({ base }: { base: Base }) {
+  const fill = useFillId();
   const q = useRpc<MoneyInRow[]>('money_in_vs_earned', { p_account_id: base.accountId });
   return (
     <Loaded q={q} empty={(d) => d.length === 0}>
@@ -799,6 +701,8 @@ function MoneyGraph({ base }: { base: Base }) {
           money_in: plot(r.net_deposits_cents),
           total: plot(r.total_cents),
         }));
+        const ticks = niceTicks([0, ...data.flatMap((r) => [r.money_in, r.total])], 100);
+        const total = seriesColour(TOTAL_LINE.key, TOTAL_LINE.colour);
         return (
           <>
             <div className="earned">
@@ -807,16 +711,18 @@ function MoneyGraph({ base }: { base: Base }) {
               <p className="graph__headline">{T.earnedNote(last.earned_cents)}</p>
             </div>
             <Figure label={`${T.HEADING.money}: ${T.earnedSentence(last.earned_cents)}`}>
-              <ComposedChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: 4 }}>
-                <CartesianGrid vertical={false} stroke="#ebe7f7" />
-                {xAxis(base.year)}
-                <YAxis {...axisProps} width={64} tickFormatter={axisDollars} />
+              <ComposedChart data={data} margin={CHART_MARGIN}>
+                <ChartGrid />
+                <FillFade id={fill} colour={total} />
+                <DayAxis days={data.map((r) => r.day)} format={(d) => formatDate(d, base.year)} />
+                <ValueAxis ticks={ticks} format={axisDollars} />
                 <Tooltip
+                  {...TIP}
                   content={({ active, label }) => {
                     const r = d.find((x) => x.day === label);
                     if (!active || !r) return null;
                     return (
-                      <Tip
+                      <ChartTip
                         title={formatDate(r.day, base.year)}
                         lines={[
                           { name: T.LINE_TOTAL, value: formatCents(r.total_cents), o: TOTAL_LINE },
@@ -837,22 +743,23 @@ function MoneyGraph({ base }: { base: Base }) {
                 <Area
                   dataKey="total"
                   name={T.LINE_TOTAL}
-                  stroke={TOTAL_LINE.colour}
-                  strokeWidth={3}
-                  fill={TOTAL_LINE.colour}
-                  fillOpacity={0.1}
-                  isAnimationActive={false}
                   type="linear"
+                  {...LINE}
+                  stroke={total}
+                  fill={`url(#${fill})`}
+                  fillOpacity={1}
+                  activeDot={ACTIVE_DOT}
+                  dot={flowDot(() => undefined, total, { index: data.length - 1, colour: total })}
                 />
                 <Line
                   dataKey="money_in"
                   name={T.LINE_MONEY_IN}
-                  stroke={MONEY_IN.colour}
-                  strokeWidth={3}
+                  type="stepAfter"
+                  {...LINE}
+                  stroke={seriesColour(MONEY_IN.key, MONEY_IN.colour)}
                   strokeDasharray={MONEY_IN.dash}
                   dot={false}
-                  type="stepAfter"
-                  isAnimationActive={false}
+                  activeDot={ACTIVE_DOT}
                 />
               </ComposedChart>
             </Figure>
@@ -895,51 +802,23 @@ function MixGraph({ base }: { base: Base }) {
       {(raw) => {
         const d = raw.map((r) => ({ ...r, name: optionName(r.option, r.name) }));
         const opt = (k: string) => base.options.find((o) => o.key === k)!;
-        const data = d.map((r) => ({ name: r.name, key: r.option, value: plot(r.value_cents) }));
         return (
           <>
-            <div className="mix">
-              <figure
-                className="mix__figure"
-                aria-label={`${T.HEADING.mix}: ${d.map((r) => `${r.name} ${r.mix_pct}%`).join(', ')}`}
-              >
-                <ResponsiveContainer width="100%" height={240}>
-                  <PieChart>
-                    <Pie
-                      data={data}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius="58%"
-                      outerRadius="92%"
-                      startAngle={90}
-                      endAngle={-270}
-                      paddingAngle={d.length > 1 ? 1 : 0}
-                      isAnimationActive={false}
-                    >
-                      {data.map((x) => (
-                        <Cell
-                          key={x.key}
-                          fill={opt(x.key).colour}
-                          stroke={x.key === 'savings' ? SAVINGS_OUTLINE : '#fff'}
-                          strokeWidth={x.key === 'savings' ? 1.5 : 2}
-                        />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-              </figure>
-              <ul className="key key--mix">
-                {d.map((r) => (
-                  <li key={r.option} className="key__item">
-                    <Swatch o={opt(r.option)} kind="fill" />
-                    <span className="key__name">{r.name}</span>{' '}
-                    <span className="key__value">
-                      <strong>{r.mix_pct}%</strong> · {formatCents(r.value_cents)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <Donut
+              label={`${T.HEADING.mix}: ${d.map((r) => `${r.name} ${r.mix_pct}%`).join(', ')}`}
+              totalName={T.COL_TOTAL}
+              total={formatCents(d.reduce((sum, r) => sum + toCents(r.value_cents), 0n))}
+              legendClass="key--mix"
+              rowClass="key__item"
+              slices={d.map((r) => ({
+                key: r.option,
+                name: r.name,
+                colour: opt(r.option).colour,
+                size: plot(r.value_cents),
+                amount: formatCents(r.value_cents),
+                percent: r.mix_pct,
+              }))}
+            />
             <p className="graph__lesson">{d.length === 1 ? T.allIn(d[0].name) : T.LESSON.mix}</p>
             <TableToggle caption={T.HEADING.mix}>
               <Head labels={[T.COL_OPTION, T.COL_VALUE, T.COL_SHARE]} />
@@ -1062,44 +941,26 @@ function BigDay({ move }: { move: string }) {
   );
 }
 
-function tradeMark(colourUp: string, colourDown: string, note: string) {
+/** Her buys and sells and the big market days on the line, and a dot on the latest price. */
+function tradeMark(last: number, colour: string) {
   return (props: { cx?: number; cy?: number; payload?: FundRow; index?: number }) => {
-    const { cx, cy, payload: r } = props;
-    if (cx === undefined || cy === undefined || !r) return <g key={props.index} />;
-    const marks: ReactNode[] = [];
-    if (r.move)
-      marks.push(
-        <path
-          key="n"
-          d={`M${cx} ${cy - 18} l6 6 l-6 6 l-6 -6 z`}
-          fill="#fff"
-          stroke={note}
-          strokeWidth={2}
-        />,
-      );
-    if (r.buy)
-      marks.push(
-        <path
-          key="b"
-          d={`M${cx} ${cy - 8} l7 12 h-14 z`}
-          fill={colourUp}
-          stroke="#fff"
-          strokeWidth={2}
-        />,
-      );
-    if (r.sell)
-      marks.push(
-        <path
-          key="s"
-          d={`M${cx} ${cy + 8} l7 -12 h-14 z`}
-          fill={colourDown}
-          stroke="#fff"
-          strokeWidth={2}
-        />,
-      );
-    return <g key={props.index}>{marks}</g>;
+    const { cx, cy, payload: r, index } = props;
+    if (cx === undefined || cy === undefined || !r) return <g key={index} />;
+    return (
+      <g key={index}>
+        {index === last && <LatestDot cx={cx} cy={cy} colour={colour} />}
+        {marksOn(r).map((kind) => (
+          <TradeMark key={kind} cx={cx} cy={cy} kind={kind} />
+        ))}
+      </g>
+    );
   };
 }
+const marksOn = (r: FundRow): MarkKind[] => [
+  ...(r.move ? (['big'] as const) : []),
+  ...(r.buy ? (['buy'] as const) : []),
+  ...(r.sell ? (['sell'] as const) : []),
+];
 
 function FundGraph({ base }: { base: Base }) {
   const [fund, setFund] = useState(base.funds[0]?.id ?? 'dow');
@@ -1113,11 +974,18 @@ function FundGraph({ base }: { base: Base }) {
     p_fund_id: fund,
     p_from: from,
   });
+  // What she paid for one unit, on average (null if she holds none). The graph works without it.
+  const paid = useRpc<FundPaid | null>('kid_fund_paid', {
+    p_account_id: base.accountId,
+    p_fund_id: fund,
+  }).data;
+  const fill = useFillId();
   const info = base.options.find((o) => o.key === fund)!;
+  const colour = seriesColour(info.key, info.colour);
   return (
     <>
       <div className="graph__controls">
-        <Choice
+        <Pills
           label={T.FUND_GROUP}
           options={base.funds.map((f) => ({
             key: f.id,
@@ -1133,34 +1001,46 @@ function FundGraph({ base }: { base: Base }) {
       <Loaded q={q} empty={(c) => c.closes.length === 0}>
         {(c) => {
           const rows = fundRows(c);
+          const value = (r: FundRow) => (unit === 'pct' ? r.pct : r.close);
+          // The "You paid" line is a price, so it shows with the prices ($), not the percents.
+          const line = unit === 'cents' && paid ? plot(paid.paid_cents) / 100 : null;
+          const ticks = niceTicks([...rows.map(value), ...(line === null ? [] : [line])]);
+          const cents = ticks.some((v) => !Number.isInteger(v));
+          const floor = ticks[0];
           return (
             <>
-              <FundFiguresBlock figures={T.fundFigures(info.name, range, c)} />
               <p className="muted">{T.fundChange(info.name, c.change_pct)}</p>
               <p className="muted">
                 {unitPriceLine(fund)} <Explain term={info.name} />
               </p>
+              <ChartHeadline
+                value={formatPrice(rows[rows.length - 1].closeText)}
+                change={c.change_pct === null ? '' : signedPct(c.change_pct)}
+                way={T.sign(c.change_pct ?? 0)}
+                note={T.OVER_TIME}
+              />
               <Figure label={`${info.name}: ${T.fundChange(info.name, c.change_pct)}`}>
-                <LineChart data={rows} margin={{ top: 24, right: 12, bottom: 0, left: 4 }}>
-                  <CartesianGrid vertical={false} stroke="#ebe7f7" />
-                  {xAxis(base.year)}
-                  <YAxis
-                    {...axisProps}
-                    width={64}
-                    domain={['auto', 'auto']}
-                    tickFormatter={(v: number) => (unit === 'pct' ? `${v}%` : `$${v}`)}
+                <ComposedChart data={rows} margin={CHART_MARGIN}>
+                  <FillFade id={fill} colour={colour} />
+                  <ChartGrid />
+                  <DayAxis days={rows.map((r) => r.day)} format={(d) => formatDate(d, base.year)} />
+                  <ValueAxis
+                    ticks={ticks}
+                    format={(v) =>
+                      unit === 'pct' ? `${v}%`.replace('-', '−') : `$${cents ? v.toFixed(2) : v}`
+                    }
                   />
-                  {unit === 'pct' && <ReferenceLine y={0} stroke={INK.inkSoft} />}
+                  {unit === 'pct' && <ReferenceLine y={0} stroke={chartColour('guide')} />}
                   <Tooltip
+                    {...TIP}
                     content={({ active, label }) => {
                       const r = rows.find((x) => x.day === label);
                       if (!active || !r) return null;
                       return (
-                        <Tip
-                          title={formatDate(r.day, base.year)}
+                        <ChartTip
+                          big={formatPrice(r.closeText)}
+                          title={`${formatDate(r.day, base.year)} · ${signedPct(r.pctText)}`}
                           lines={[
-                            { name: T.COL_PRICE, value: formatPrice(r.closeText), o: info },
-                            { name: T.COL_CHANGE, value: signedPct(r.pctText) },
                             ...[r.buy, r.sell]
                               .filter((t) => t)
                               .map((t) => ({ name: T.tradeWords(t!), value: '' })),
@@ -1170,60 +1050,60 @@ function FundGraph({ base }: { base: Base }) {
                       );
                     }}
                   />
-                  <Line
-                    dataKey={unit === 'pct' ? 'pct' : 'close'}
-                    name={info.name}
-                    stroke={info.colour}
-                    strokeWidth={2.5}
+                  <Area
+                    dataKey={value}
+                    type="linear"
+                    baseValue={floor}
+                    stroke="none"
+                    fill={`url(#${fill})`}
+                    fillOpacity={1}
+                    activeDot={false}
                     isAnimationActive={false}
-                    dot={tradeMark(MOVE.up, MOVE.down, INK.ink)}
-                    activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
                   />
-                </LineChart>
-              </Figure>
-              <ul className="key">
-                <li className="key__item">
-                  <svg
-                    className="swatch"
-                    width="28"
-                    height="16"
-                    viewBox="0 0 28 16"
-                    aria-hidden="true"
-                  >
-                    <path d="M14 2 l7 12 h-14 z" fill={MOVE.up} />
-                  </svg>
-                  <span className="key__name">{T.BUY}</span>
-                </li>
-                <li className="key__item">
-                  <svg
-                    className="swatch"
-                    width="28"
-                    height="16"
-                    viewBox="0 0 28 16"
-                    aria-hidden="true"
-                  >
-                    <path d="M14 14 l7 -12 h-14 z" fill={MOVE.down} />
-                  </svg>
-                  <span className="key__name">{T.SELL}</span>
-                </li>
-                <li className="key__item">
-                  <svg
-                    className="swatch"
-                    width="28"
-                    height="16"
-                    viewBox="0 0 28 16"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M14 2 l6 6 l-6 6 l-6 -6 z"
-                      fill="#fff"
-                      stroke={INK.ink}
-                      strokeWidth="2"
+                  {line !== null && (
+                    <GuideLine
+                      value={line}
+                      label={T.paidEach(paid!.paid_cents)}
+                      points={rows.map((r) => ({ day: r.day, value: value(r) }))}
+                      marks={rows.flatMap((r) =>
+                        marksOn(r).map((kind) => ({ day: r.day, value: value(r), kind })),
+                      )}
                     />
-                  </svg>
-                  <span className="key__name">{T.NOTES_HEADING}</span>
-                </li>
-              </ul>
+                  )}
+                  <Line
+                    dataKey={value}
+                    name={info.name}
+                    type="linear"
+                    {...LINE}
+                    stroke={colour}
+                    dot={tradeMark(rows.length - 1, colour)}
+                    activeDot={ACTIVE_DOT}
+                  />
+                </ComposedChart>
+              </Figure>
+              <FundFiguresBlock figures={T.fundFigures(info.name, range, c)} />
+              <ChartKey
+                items={[
+                  ...(
+                    [
+                      ['buy', T.BUY],
+                      ['sell', T.SELL],
+                      ['big', T.NOTES_HEADING],
+                    ] as [MarkKind, string][]
+                  ).map(([kind, name]) => ({
+                    id: kind,
+                    name,
+                    mark: (
+                      <svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true">
+                        <TradeMark cx={10} cy={kind === 'big' ? 22 : 10} kind={kind} />
+                      </svg>
+                    ),
+                  })),
+                  ...(line === null
+                    ? []
+                    : [{ id: 'paid', name: T.PAID_KEY, mark: <GuideSwatch /> }]),
+                ]}
+              />
               {c.trades.length > 0 && (
                 <ul className="graph__list">
                   {c.trades.map((t, i) => (
@@ -1376,7 +1256,7 @@ function MarketsGraph({ base }: { base: Base }) {
   return (
     <>
       <div className="graph__controls">
-        <Choice
+        <Pills
           label={T.RANGE_GROUP}
           options={MARKET_RANGES.map((r) => ({
             key: r,
@@ -1401,6 +1281,12 @@ function MarketsGraph({ base }: { base: Base }) {
               days.set(p.day, row);
             }
           const rows = [...days.values()].sort((a, b) => (String(a.day) < String(b.day) ? -1 : 1));
+          const ticks = niceTicks([
+            0,
+            ...rows.flatMap((r) =>
+              d.funds.map((f) => r[f.fund]).filter((v): v is number => typeof v === 'number'),
+            ),
+          ]);
           const pct = (v: string | number | null) =>
             v === null ? '–' : `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(2)}%`;
           return (
@@ -1408,21 +1294,29 @@ function MarketsGraph({ base }: { base: Base }) {
               <Figure
                 label={`${T.HEADING.markets}: ${d.funds.map((f) => `${f.name} ${pct(f.last_pct)}`).join(', ')}`}
               >
-                <LineChart data={rows} margin={{ top: 12, right: 12, bottom: 0, left: 4 }}>
-                  <CartesianGrid vertical={false} stroke="#ebe7f7" />
-                  {xAxis(base.year)}
-                  <YAxis {...axisProps} width={56} tickFormatter={(v: number) => `${v}%`} />
-                  <ReferenceLine y={0} stroke={INK.inkSoft} />
+                <LineChart data={rows} margin={CHART_MARGIN}>
+                  <ChartGrid />
+                  <DayAxis
+                    days={rows.map((r) => String(r.day))}
+                    format={(x) => formatDate(x, base.year)}
+                  />
+                  <ValueAxis ticks={ticks} format={(v) => `${v}%`.replace('-', '−')} />
+                  <ReferenceLine y={0} stroke={chartColour('guide')} />
                   <Tooltip
+                    {...TIP}
                     content={({ active, label }) => {
                       const r = rows.find((x) => x.day === label);
                       if (!active || !r) return null;
                       return (
-                        <Tip
+                        <ChartTip
                           title={formatDate(String(r.day), base.year)}
                           lines={d.funds
                             .filter((f) => r[f.fund] !== undefined)
-                            .map((f) => ({ name: f.name, value: pct(r[f.fund] as number) }))}
+                            .map((f) => ({
+                              name: f.name,
+                              value: pct(r[f.fund] as number),
+                              o: { key: f.fund, colour: f.colour },
+                            }))}
                         />
                       );
                     }}
@@ -1432,11 +1326,14 @@ function MarketsGraph({ base }: { base: Base }) {
                       key={f.fund}
                       dataKey={f.fund}
                       name={f.name}
-                      stroke={f.colour}
-                      strokeWidth={3}
-                      dot={false}
+                      {...LINE}
+                      stroke={seriesColour(f.fund, f.colour)}
+                      dot={flowDot(() => undefined, '', {
+                        index: rows.length - 1,
+                        colour: seriesColour(f.fund, f.colour),
+                      })}
+                      activeDot={ACTIVE_DOT}
                       connectNulls
-                      isAnimationActive={false}
                     />
                   ))}
                 </LineChart>
@@ -1444,7 +1341,11 @@ function MarketsGraph({ base }: { base: Base }) {
               <ul className="graph__legend">
                 {d.funds.map((f) => (
                   <li key={f.fund}>
-                    <span className="dot" style={{ background: f.colour }} aria-hidden="true" />
+                    <span
+                      className="dot"
+                      style={{ background: seriesColour(f.fund, f.colour) }}
+                      aria-hidden="true"
+                    />
                     {f.name}: {pct(f.last_pct)}
                   </li>
                 ))}

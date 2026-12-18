@@ -275,6 +275,13 @@ export interface FundChart {
   } | null;
 }
 
+/** kid_fund_paid: what she paid for one unit of a fund she holds, on average, to the nearest cent. */
+export interface FundPaid {
+  paid_cents: Cents;
+  cost_cents: Cents;
+  units: number | string;
+}
+
 export interface FundRow {
   day: string;
   close: number;

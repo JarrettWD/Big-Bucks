@@ -157,6 +157,20 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: the Graphs' new look, and "You paid" per unit (Dec 18)
+
+Dad picked Buck's version of the graph mock-ups. Styling only, plus one small read-only function. Nothing on main or production.
+
+- **All chart styling is in one file, `src/charts/chartStyle.tsx`:** colours, lines, gridlines, fill, tooltip, range buttons, donut, labels and their CSS. It imports only React and Recharts (a test checks), so it can be copied into another project.
+- **The look:** 2 px lines over a light tint, three or four faint gridlines with their values written inside the chart, quarterly labels past about nine months, a dark tooltip at the top, 44 px range buttons, a thin donut with the total in the middle and share bars in its legend. A fund shows its latest price big, then its change; a fall is a calm purple ▼, never red.
+- **Kept:** big market days, money in and out, her trades, "price fixed", every **?**, every colour. No figure changed.
+- **No "latest value" dot on Total worth and Growth:** there a dot means "you put money in", so one on the last day would be wrong. Every other line has it.
+- **"You paid $438.22 a unit"** (the dashed line) comes from `kid_fund_paid` (migration `20261218000000_fund_paid.sql`): her average cost for one unit, the same average a sale uses for "Those units cost you…". Read-only. It says "a unit" because "You paid" alone already means her total. No line when she holds none, or when what's left cost under $1.00 (whole-cent rounding would bend the average).
+  - **Tests first:** 18 known answers (buys, a sale, a 2-for-1 split, a fixed close's free units, all sold, access). The time machine has a new check, "What she paid per unit matches every sale".
+- **Chart checks** (`e2e/charts.spec.ts`): at all six sizes, normal and large text, no word is cut off or on top of another, no mark is cut off, and the price line never crosses "You paid"; each option keeps one colour across ranges and charts.
+- **Dark mode:** the dark chart colours are chosen and tested but nothing switches them on. Full dark mode stays on the after-launch list.
+- **Production:** the migration joins block 2's on the January 2 list.
+
 ### Block 2: Home's fund rows and the kid tab bar fit with large text (Dec 18)
 
 On `block-2` only; ships with the Jan 2 front end. Screens only: no migration, no money logic, so no local time machine run (CI runs it).

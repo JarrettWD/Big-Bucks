@@ -613,6 +613,7 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
 
 - Where your money is today.
 - **Words to know:** Diversification
+- In the middle of the ring: **Total** {amount}, or the option she points at or taps and its amount.
 - The key: {option} **{percent}%** · {amount} (whole percents that add up to exactly 100)
 - Spreading your money out is called diversification: one bad day doesn't hurt as much.
 - **With everything in one place:** All your money is in {option} right now.
@@ -640,7 +641,9 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
     - Fund down, money up: These point different ways because of timing: you had more money in the {fund} on its up days than on its down days. When you buy matters, not just what you buy.
   - **Since I bought:** **Worth now** {value} · **You paid** {cost} · **Your money's change** {gain} ({percent}) · or: You don't own any {fund} right now.
 - **The whole fund:** Over the whole time shown, the {fund} went up {percent}. / …went down {percent}. / …didn't change.
-- The marks: ▲ **You bought** · ▼ **You sold** · ◆ **Big market days**
+- **Above the chart, big** (Dad, 2026-12-18): the latest price · ▲ or ▼ {the fund's change} over the time shown.
+- The marks: ▲ **You bought** · ▼ **You sold** · ◇ **Big market days** · a dashed line: **What you paid for one unit, on average**
+- **On the dashed line** (Dad, 2026-12-18): You paid {amount} a unit. Only with **$**, and only for a fund she holds that cost her $1.00 or more. It's the same average a sale uses for "Those units cost you {their cost}" (`kid_fund_paid`).
 - Her trades: {date} · You bought {amount} at {price} / You sold {amount} at {price}
   - **After "Fix a close" added units or money** (Stage 12 block 1, Dad 2026-11-16): the fixed close and what the fix gave her, then "· price fixed **?**". Example: "You bought $10.00 at $523.33 · price fixed". A fixed sale of everything shows the money the fix added (not its interest).
   - **After a fix that changed nothing for her** (the old close was in her favour): the price she got, then "· price fixed, you kept the better price **?**". Example: "You sold $20.00 at $650.10 · price fixed, you kept the better price".

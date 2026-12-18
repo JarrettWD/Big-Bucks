@@ -20,13 +20,13 @@ export default defineConfig({
     // other tests change demo data.
     {
       name: 'layout',
-      testMatch: /(layout|graphs|dashboard|viewas).spec.ts/,
+      testMatch: /(layout|graphs|charts|dashboard|viewas).spec.ts/,
       use: { ...devices['Pixel 7'] },
     },
     {
       name: 'android-chrome',
       testIgnore:
-        /(layout|graphs|dashboard|viewas|approvals|settings|fix|onboarding|nightly|look|learn|stuckTrade).spec.ts/,
+        /(layout|graphs|charts|dashboard|viewas|approvals|settings|fix|onboarding|nightly|look|learn|stuckTrade).spec.ts/,
       dependencies: ['layout'],
       use: { ...devices['Pixel 7'] },
     },
