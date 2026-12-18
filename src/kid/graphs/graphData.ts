@@ -8,22 +8,10 @@ import { OPTION } from '../../lib/colours';
 import { toCents, type Cents } from '../../lib/money';
 import { fundLabel } from '../fundNames';
 
-export type GraphTab =
-  'worth' | 'growth' | 'money' | 'mix' | 'gics' | 'funds' | 'whatif' | 'markets';
-export const GRAPH_TABS: GraphTab[] = [
-  'worth',
-  'growth',
-  'money',
-  'mix',
-  'gics',
-  'funds',
-  'whatif',
-  'markets',
-];
-
+export type GraphTab = 'worth' | 'growth' | 'money' | 'mix' | 'gics' | 'funds' | 'markets';
 /**
- * The tabs she sees (stage 11): the simpler view keeps three graphs (and the what-if); the
- * what-if and Compare the markets appear when their switches are on (markets in detailed only).
+ * The tabs she sees (stage 11): the simpler view keeps three graphs; Compare the markets appears
+ * when its switch is on (detailed only). What if? has its own tab at the bottom (2026-12-18).
  */
 export function visibleTabs(
   mode: 'basic' | 'detailed',
@@ -33,7 +21,6 @@ export function visibleTabs(
     mode === 'basic'
       ? ['worth', 'mix', 'money']
       : ['worth', 'growth', 'money', 'mix', 'gics', 'funds'];
-  if (features.whatif) base.push('whatif');
   if (features.markets && mode === 'detailed') base.push('markets');
   return base;
 }

@@ -22,6 +22,7 @@ export const TEXT = {
   whatIfTitle: 'What if? 🤔',
   whatIfIntro:
     "Here's what would have happened if all the money you put in had gone into just one place.",
+  whatIfTerms: ['Savings account', 'GIC', 'Stock fund'],
   whatIfYours: 'What you have',
   whatIfSavings: 'All in savings',
   whatIfGics: 'All in 1-year GICs',

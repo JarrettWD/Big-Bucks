@@ -1016,7 +1016,7 @@ The last line is added only when "Make it yours" is on for her.
 ### What's new cards (the bell too)
 
 - **What will it buy? 💡**: Prices slowly go up over time. That's called inflation. · Turn on "What will it buy?" on Home to see what your money will buy later. · **Show me** opens Home.
-- **What if? 🤔**: See what would have happened if all your money had gone into just one place. · It's a look back, not a scorecard. · **Show me** opens Graphs → What if?
+- **What if? 🤔**: See what would have happened if all your money had gone into just one place. · It's a look back, not a scorecard. · **Show me** opens What if?
 - **Compare the markets 🌎**: See how the three funds did over the same time. · Different markets go up and down differently. · **Show me** opens Graphs → Markets.
 - **Why did you sell? ✏️**: After you sell part of a fund, you can write down why. · Later, you can look back and see what you were thinking.
 - **Your monthly statement 📄**: Each month, see where your money started, what came in and went out, what it earned, and where it ended. · **Show me** opens Statements.
@@ -1026,7 +1026,7 @@ The last line is added only when "Make it yours" is on for her.
 
 - **At the bottom of Home:** 👀 Simpler view (in detailed) · 🔎 More detail (in basic). Under "Simpler view": Big numbers and fewer graphs. You can switch back any time.
 - **Basic Home:** Total worth (very large) · Your money: 🐷 Savings · 🔒 GICs · 📈 Stock funds, each with its amount · Recent activity (3 lines) and See all.
-- **Basic Graphs:** Total worth, Mix, Money in, and What if? (when on).
+- **Basic Graphs:** Total worth, Mix, Money in, (What if? has its own tab, when on).
 
 ### Will my money buy as much next year? (detailed only)
 
@@ -1050,7 +1050,9 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
   - With nothing at all yet ($0.00), the general note instead: Prices usually go up a little each year (about {inflation} right now), so the same money buys a bit less later. That's normal. It's one reason people use GICs and funds too.
 - **? Inflation:** the existing glossary entry (since stage 1): Prices slowly going up over time. If things cost 2% more next year, your money needs to grow at least 2% just to buy the same stuff.
 
-### What if? (Graphs)
+### What if? (its own tab at the bottom since Dad, 2026-12-18; it was on Graphs)
+
+- **Tab:** 🤔 **What if?**, after Graphs, only while its switch is on. **Title:** What if? 🤔 · **Words to know:** Savings account · GIC · Stock fund
 
 - **Intro:** Here's what would have happened if all the money you put in had gone into just one place.
 - **Rows:** What you have · All in savings · All in 1-year GICs · All in the Nasdaq-100 fund (QQQ), each with its amount.

@@ -1,4 +1,4 @@
-// The kid app's frame: her name and notifications bell on top, the four tabs at
+// The kid app's frame: her name and notifications bell on top, the tabs at
 // the bottom (Wish List only when its feature switch is on for her), and the
 // screen in between.
 //
@@ -36,6 +36,7 @@ export const useKid = () => useOutletContext<KidContext>();
 const TABS = [
   { to: '', label: 'Home', icon: '🏠', end: true },
   { to: '/graphs', label: 'Graphs', icon: '📈' },
+  { to: '/whatif', label: 'What if?', icon: '🤔', whatif: true },
   { to: '/trade', label: 'Buy / Sell', icon: '🔁', action: true },
   { to: '/wishlist', label: 'Wish List', icon: '⭐', wishlist: true, action: true },
 ];
@@ -95,8 +96,13 @@ export default function KidShell({ viewing }: { viewing?: KidView }) {
   }, [profile, viewing]);
 
   if (!view) return null;
-  // Dad sees her Home and Graphs; Buy / Sell and the Wish List are hers to use.
-  const tabs = TABS.filter((t) => (!t.wishlist || summary.wishlist) && !(view.viewing && t.action));
+  // Dad sees her Home, Graphs and What if?; Buy / Sell and the Wish List are hers to use.
+  const tabs = TABS.filter(
+    (t) =>
+      (!t.wishlist || summary.wishlist) &&
+      (!t.whatif || summary.features.whatif) &&
+      !(view.viewing && t.action),
+  );
   const locked = !view.viewing && unlocked === false;
   const onWelcome = location.pathname.startsWith(`${view.base}/welcome`);
 

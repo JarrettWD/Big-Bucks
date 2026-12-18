@@ -15,8 +15,8 @@
 // the Graphs tab opens, so Recharts never slows the other screens.
 // Wording: docs/MESSAGES.md §10.
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { Area, AreaChart, ComposedChart, Line, LineChart, ReferenceLine, Tooltip } from 'recharts';
 import {
   ACTIVE_DOT,
@@ -53,7 +53,6 @@ import { daysBetween, formatDate, formatRate, termLabel } from '../../lib/format
 import { formatCents, toCents, type Cents } from '../../lib/money';
 import { supabase } from '../../lib/supabase';
 import { useKid } from '../KidShell';
-import { kidRpc, useKidView } from '../kidView';
 import {
   visibleTabs,
   WORTH_RANGES,
@@ -86,45 +85,12 @@ import {
   type WorthRange,
 } from './graphData';
 import * as T from './graphText';
-import { gicsGrowing, TEXT as LEARN } from '../learn/learnText';
+import { Failed, Loaded, useRpc } from './graphLoad';
+import { TEXT as LEARN } from '../learn/learnText';
 import '../learn/Learn.css';
 import { fundLabel, optionName, unitPriceLine } from '../fundNames';
 import '../home/Home.css';
 import './Graphs.css';
-
-// ---------------------------------------------------------------- data loading
-
-/** Calls a read function (through parent_view when Dad is viewing); reloads when its arguments change. */
-function useRpc<R>(fn: string, args: Record<string, unknown> | null) {
-  const view = useKidView();
-  const [state, setState] = useState<{ key: string; data: R | null; error: boolean }>({
-    key: '',
-    data: null,
-    error: false,
-  });
-  const [tick, setTick] = useState(0);
-  const key = args ? `${fn}|${JSON.stringify(args)}|${tick}` : '';
-  useEffect(() => {
-    if (!args) return;
-    let alive = true;
-    kidRpc<R>(view, fn, args).then(({ data, error }) => {
-      if (alive) setState({ key, data: error ? null : (data as R), error: !!error });
-    });
-    return () => {
-      alive = false;
-    };
-    // `key` covers fn and args.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  const retry = useCallback(() => setTick((t) => t + 1), []);
-  const current = state.key === key;
-  return {
-    data: current ? state.data : null,
-    error: current && state.error,
-    loading: !current,
-    retry,
-  };
-}
 
 interface Base {
   accountId: string;
@@ -181,6 +147,9 @@ export default function Graphs() {
     pick(tabs[(go[e.key] + tabs.length) % tabs.length], true);
   };
 
+  // What if? has its own tab now; What's new, and any older link, still says ?g=whatif.
+  if ((asked as string) === 'whatif') return <Navigate to={`${view.base}/whatif`} replace />;
+
   let body: ReactNode;
   if (summary.updating) body = <Updating updating>{null}</Updating>;
   else if (ranges.error || fundsError) body = <Failed retry={ranges.retry} />;
@@ -202,7 +171,6 @@ export default function Graphs() {
         {tab === 'mix' && <MixGraph base={base} />}
         {tab === 'gics' && <LadderGraph base={base} />}
         {tab === 'funds' && <FundGraph base={base} />}
-        {tab === 'whatif' && <WhatIfGraph base={base} />}
         {tab === 'markets' && <MarketsGraph base={base} />}
       </>
     );
@@ -256,33 +224,6 @@ export default function Graphs() {
 }
 
 // ---------------------------------------------------------------- shared pieces
-
-function Failed({ retry }: { retry: () => void }) {
-  return (
-    <div className="graph__msg">
-      <p>{T.LOAD_FAILED}</p>
-      <button type="button" className="btn btn--soft" onClick={retry}>
-        {T.TRY_AGAIN}
-      </button>
-    </div>
-  );
-}
-
-/** Loading, failed or empty; otherwise the graph. */
-function Loaded<R>({
-  q,
-  empty,
-  children,
-}: {
-  q: { data: R | null; error: boolean; loading: boolean; retry: () => void };
-  empty: (d: R) => boolean;
-  children: (d: R) => ReactNode;
-}) {
-  if (q.error) return <Failed retry={q.retry} />;
-  if (q.loading || q.data === null) return <p className="muted graph__loading">{T.LOADING}</p>;
-  if (empty(q.data)) return <p className="graph__msg">{T.NOTHING_YET}</p>;
-  return <>{children(q.data)}</>;
-}
 
 function RangeChoice<K extends WorthRange | FundRange>({
   ranges,
@@ -1173,64 +1114,7 @@ function FundGraph({ base }: { base: Base }) {
   );
 }
 
-// ---------------------------------------------------------------- 7. What if? (stage 11)
-
-interface WhatIf {
-  on: boolean;
-  none?: boolean;
-  actual_cents: Cents;
-  savings_cents: Cents;
-  gic_cents: Cents;
-  gics_growing: number;
-  nasdaq_cents: Cents;
-}
-
-function WhatIfGraph({ base }: { base: Base }) {
-  const { summary } = useKid();
-  const q = useRpc<WhatIf>('kid_what_if', { p_account_id: base.accountId });
-  const basic = summary.viewMode === 'basic';
-  return (
-    <Loaded q={q} empty={(d) => !d.on}>
-      {(d) =>
-        d.none ? (
-          <p className="graph__msg">{LEARN.whatIfNone}</p>
-        ) : (
-          <div className="whatif">
-            <ul className="whatif__list">
-              {(
-                [
-                  [LEARN.whatIfYours, d.actual_cents, true, null],
-                  [LEARN.whatIfSavings, d.savings_cents, false, null],
-                  [LEARN.whatIfGics, d.gic_cents, false, gicsGrowing(Number(d.gics_growing))],
-                  [LEARN.whatIfNasdaq, d.nasdaq_cents, false, null],
-                ] as [string, Cents, boolean, string | null][]
-              ).map(([name, cents, yours, note]) => (
-                <li key={name} className={yours ? 'whatif__row whatif__row--yours' : 'whatif__row'}>
-                  <span className="whatif__name">{name}</span>
-                  <span className="whatif__amount">{formatCents(cents)}</span>
-                  {note && <p className="whatif__note">{note}</p>}
-                </li>
-              ))}
-            </ul>
-            <p>{LEARN.whatIfClose}</p>
-            {!basic && (
-              <details className="whatif__how">
-                <summary>{LEARN.whatIfHow}</summary>
-                <ul>
-                  {LEARN.whatIfHowLines.map((l) => (
-                    <li key={l}>{l}</li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </div>
-        )
-      }
-    </Loaded>
-  );
-}
-
-// ---------------------------------------------------------------- 8. Compare the markets (stage 11)
+// ---------------------------------------------------------------- 7. Compare the markets (stage 11)
 
 type MarketRange = '1M' | '3M' | '1Y' | '2Y' | 'start';
 const MARKET_RANGES: MarketRange[] = ['1M', '3M', '1Y', '2Y', 'start'];

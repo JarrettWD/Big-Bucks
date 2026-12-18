@@ -240,7 +240,7 @@ describe('the inflation view', () => {
 
 describe('graphs in each view', () => {
   const on = { whatif: true, markets: true };
-  it('detailed: every graph, plus What if? and Markets when they are on', () => {
+  it('detailed: every graph, plus Markets when it is on', () => {
     expect(visibleTabs('detailed', on)).toEqual([
       'worth',
       'growth',
@@ -248,7 +248,6 @@ describe('graphs in each view', () => {
       'mix',
       'gics',
       'funds',
-      'whatif',
       'markets',
     ]);
     expect(visibleTabs('detailed', {})).toEqual([
@@ -260,8 +259,8 @@ describe('graphs in each view', () => {
       'funds',
     ]);
   });
-  it('basic: three graphs, the what-if, and never Compare the markets', () => {
-    expect(visibleTabs('basic', on)).toEqual(['worth', 'mix', 'money', 'whatif']);
+  it('basic: three graphs, and never Compare the markets', () => {
+    expect(visibleTabs('basic', on)).toEqual(['worth', 'mix', 'money']);
     expect(visibleTabs('basic', {})).toEqual(['worth', 'mix', 'money']);
   });
 });

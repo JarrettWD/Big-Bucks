@@ -157,6 +157,14 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: What if? has its own tab (Dec 18)
+
+Moved out of Graphs to its own tab at the bottom, 🤔 **What if?**, after Graphs. No figure changed: it's the same `kid_what_if` read, in both views. No migration.
+
+- It shows only while its switch is on, and in Dad's "View as" too. What's new still links to its old place on Graphs, which now sends her to the tab.
+- **Five tabs fit** (`e2e/layout.spec.ts`): 360 and 412 px, normal and large text, the app's own font and a wide one; every label stays in its tab and no word is broken in two. The icons now line up along the top, and the tabs' side padding is thinner so "Buy / Sell" stays on one line at large text.
+- **Results:** database 2,950 of 2,950 (Fable's to-do aside), Vitest 543 of 543, end-to-end 153 of 153, lint and build clean. Time machine 21 of 21 (with Part 1 below; nothing here touches money logic).
+
 ### Block 2: the Graphs' new look, and "You paid" per unit (Dec 18)
 
 Dad picked Buck's version of the graph mock-ups. Styling only, plus one small read-only function. Nothing on main or production.
@@ -169,6 +177,7 @@ Dad picked Buck's version of the graph mock-ups. Styling only, plus one small re
   - **Tests first:** 18 known answers (buys, a sale, a 2-for-1 split, a fixed close's free units, all sold, access). The time machine has a new check, "What she paid per unit matches every sale".
 - **Chart checks** (`e2e/charts.spec.ts`): at all six sizes, normal and large text, no word is cut off or on top of another, no mark is cut off, and the price line never crosses "You paid"; each option keeps one colour across ranges and charts.
 - **Dark mode:** the dark chart colours are chosen and tested but nothing switches them on. Full dark mode stays on the after-launch list.
+- **Results:** database 2,950 of 2,950, Vitest 543 of 543, end-to-end 152 of 152, time machine 21 of 21, CI #169 green.
 - **Production:** the migration joins block 2's on the January 2 list.
 
 ### Block 2: Home's fund rows and the kid tab bar fit with large text (Dec 18)

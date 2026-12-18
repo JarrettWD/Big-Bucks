@@ -33,6 +33,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const KID_SCREENS: Record<string, string> = {
   '': 'Home',
   graphs: 'Graphs',
+  whatif: 'What if?',
   trade: 'Buy / Sell',
   wishlist: 'Wish List',
   history: 'History',

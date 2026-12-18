@@ -149,27 +149,38 @@ for (const size of SIZES) {
 const WIDE_FONT = `:root { --bb-font-body: Verdana, 'DejaVu Sans', sans-serif !important; }`;
 for (const size of SIZES.filter((s) => s.width < 480))
   for (const font of ['own', 'wide'])
-    test(`Home's fund rows and tab bar stay on screen at ${size.width} px, large text, ${font} font`, async ({
+    test(`Home's fund rows and tab bar stay on screen at ${size.width} px, normal and large text, ${font} font`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
-      // All four tabs, as from launch day (the demo starts with the Wish List off).
+      // All five tabs: the Wish List and What if? on (the demo starts with both off).
       await page.route('**/rest/v1/rpc/feature_enabled', (r) =>
         r.fulfill({ status: 200, contentType: 'application/json', body: 'true' }),
       );
+      await page.route('**/rest/v1/rpc/kid_features', (r) =>
+        r.fulfill({ status: 200, contentType: 'application/json', body: '{"whatif":true}' }),
+      );
       const robin = kid('Robin');
       await kidSignIn(page, robin.username, robin.pin);
-      await expect(page.locator('.kid__tab')).toHaveCount(4);
+      await expect(page.locator('.kid__tab-label')).toHaveText([
+        'Home',
+        'Graphs',
+        'What if?',
+        'Buy / Sell',
+        'Wish List',
+      ]);
       await expect(page.locator('.fund .move')).toHaveCount(3);
-      await page.addStyleTag({
-        content: `html { font-size: 130% !important; } ${font === 'wide' ? WIDE_FONT : ''}`,
-      });
-      await page.waitForTimeout(150);
-      await page.screenshot({
-        path: `test-results/layout/home-edges-${size.name}-${font}.png`,
-        fullPage: true,
-      });
-      expect(await homeEdgeProblems(page, size.width)).toEqual([]);
+      for (const text of TEXT) {
+        await page.addStyleTag({
+          content: `html { font-size: ${text.scale * 100}% !important; } ${font === 'wide' ? WIDE_FONT : ''}`,
+        });
+        await page.waitForTimeout(150);
+        await page.screenshot({
+          path: `test-results/layout/home-edges-${size.name}-${text.name}-${font}.png`,
+          fullPage: true,
+        });
+        expect(await homeEdgeProblems(page, size.width), text.name).toEqual([]);
+      }
     });
 
 // Dad's screens: phone first (his main device), and his PC. Opening a confirmation

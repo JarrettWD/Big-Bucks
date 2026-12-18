@@ -246,6 +246,17 @@ export async function homeEdgeProblems(page: Page, width: number): Promise<Probl
             problems.push({ what: `"${n.textContent!.trim()}" spills out`, where });
       }
     }
+    // A tab's label may take two lines, but never breaks in the middle of a word.
+    for (const label of document.querySelectorAll('.kid__tab-label')) {
+      const text = label.firstChild!;
+      for (const m of text.textContent!.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, m.index);
+        range.setEnd(text, m.index + m[0].length);
+        const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+        if (lines.size > 1) problems.push({ what: 'word broken in two', where: m[0] });
+      }
+    }
     return problems;
   }, width);
 }

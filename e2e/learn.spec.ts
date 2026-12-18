@@ -89,11 +89,13 @@ test('detailed: "Will my money buy as much next year?" adds the 🛒 lines', asy
 
 test('What if? shows her total, then the three cases, gently', async ({ page }) => {
   await signInSky(page);
-  await page.goto('./kid/graphs?g=whatif');
-  await expect(page.getByRole('tab', { name: 'What if?' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  // Its own tab at the bottom (Dad, 2026-12-18), and no longer one of the graphs.
+  await page.getByRole('link', { name: 'Graphs' }).click();
+  await expect(page.getByRole('tab', { name: 'Total worth' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'What if?' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'What if?' }).click();
+  await expect(page).toHaveURL(/\/kid\/whatif$/);
+  await expect(page.getByRole('heading', { name: 'What if? 🤔' })).toBeVisible();
   const [w] = await sql<{ w: { actual_cents: number } }>(`select public.kid_what_if(${SKY}) as w`);
   const rows = page.locator('.whatif__row');
   await expect(rows).toHaveCount(4);
@@ -103,6 +105,19 @@ test('What if? shows her total, then the three cases, gently', async ({ page }) 
   await expect(page.locator('.whatif')).not.toContainText(/\blost\b|could have|wrong/i);
   await page.getByText('How was this calculated?').click();
   await expect(page.getByText('Each case uses your real deposits and withdrawals')).toBeVisible();
+  // What's new still links to where it used to be.
+  await page.goto('./kid/graphs?g=whatif');
+  await expect(page).toHaveURL(/\/kid\/whatif$/);
+  await expect(page.locator('.whatif__row')).toHaveCount(4);
+});
+
+test('Dad sees her What if? tab in "View as", with the same total', async ({ page }) => {
+  await parentSignIn(page);
+  const [{ id }] = await sql<{ id: string }>(`select ${SKY}::text as id`);
+  const [w] = await sql<{ w: { actual_cents: number } }>(`select public.kid_what_if(${SKY}) as w`);
+  await page.goto(`./parent/view/${id}`);
+  await page.getByRole('link', { name: 'What if?' }).click();
+  await expect(page.locator('.whatif__row').first()).toContainText(formatCents(w.w.actual_cents));
 });
 
 test('Compare the markets: three lines from the same start', async ({ page }) => {
@@ -199,7 +214,8 @@ test('basic: big numbers, fewer graphs, the simple statement; then back', async 
   );
   expect(v.m).toBe('basic');
   await page.goto('./kid/graphs');
-  await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix', 'Money in', 'What if?']);
+  await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix', 'Money in']);
+  await expect(page.getByRole('link', { name: 'What if?' })).toBeVisible();
   await page.goto('./kid/statements');
   await expect(page.locator('.stmt__line').filter({ hasText: 'Earned' })).toHaveCount(1);
   await expect(page.locator('.stmt__line').filter({ hasText: 'Dividends' })).toHaveCount(0);
@@ -236,7 +252,7 @@ for (const mode of ['detailed', 'basic'] as const)
         for (const [path, name] of [
           ['./kid', 'home'],
           ['./kid/statements', 'statements'],
-          ['./kid/graphs?g=whatif', 'whatif'],
+          ['./kid/whatif', 'whatif'],
           ...(mode === 'detailed' ? [['./kid/graphs?g=markets', 'markets'] as const] : []),
         ] as const) {
           await page.goto(path);

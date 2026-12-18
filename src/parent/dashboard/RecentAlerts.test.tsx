@@ -57,6 +57,7 @@ describe('recent alerts: the words', () => {
     expect(n('/kid')).toBe('Home');
     expect(n('/kid/')).toBe('Home');
     expect(n('/kid/graphs?g=funds')).toBe('Graphs');
+    expect(n('/kid/whatif')).toBe('What if?');
     expect(n('/kid/trade')).toBe('Buy / Sell');
     expect(n('/kid/wishlist')).toBe('Wish List');
     expect(n('/kid/gic/12')).toBe('GIC choice');

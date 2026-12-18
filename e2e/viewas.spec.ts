@@ -63,7 +63,7 @@ test('View as Robin: the banner, her real Home, and every action switched off', 
   await expect(page.getByText('Hi, Robin!')).toBeVisible();
   await expect(page.locator('.hero__amount')).toHaveText(formatCents(worth));
 
-  // Only Home and Graphs: Buy / Sell and the Wish List are hers to use.
+  // Only Home and Graphs (and What if?, when it's on): Buy / Sell and the Wish List are hers to use.
   const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
   await expect(tabs).toHaveText([/Home/, /Graphs/]);
 
