@@ -26,7 +26,7 @@ export default defineConfig({
     {
       name: 'android-chrome',
       testIgnore:
-        /(layout|graphs|charts|dashboard|viewas|approvals|settings|fix|onboarding|nightly|look|learn|stuckTrade).spec.ts/,
+        /(layout|graphs|charts|dashboard|viewas|approvals|settings|fix|onboarding|nightly|look|learn|stuckTrade|deadline).spec.ts/,
       dependencies: ['layout'],
       use: { ...devices['Pixel 7'] },
     },
@@ -89,6 +89,14 @@ export default defineConfig({
       name: 'stuck-trade',
       testMatch: /stuckTrade.spec.ts/,
       dependencies: ['nightly'],
+      use: { ...devices['Pixel 7'] },
+    },
+    // A passed deadline, on fixed dates: it reloads the demo as if it were another day, so it
+    // runs after everything.
+    {
+      name: 'deadline',
+      testMatch: /deadline.spec.ts/,
+      dependencies: ['stuck-trade'],
       use: { ...devices['Pixel 7'] },
     },
   ],
