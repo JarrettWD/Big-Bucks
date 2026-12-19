@@ -570,10 +570,10 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
 
 ### Every graph
 
-- **Graphs** · tabs: **Total worth** · **Growth** · **Money in** · **Mix** · **GICs** · **Funds**
+- **Graphs** · tabs, in one row (Dad, 2026-12-18): **Total worth** · **Mix** · **GICs** · **Funds**. The simpler view: **Total worth** · **Mix**. Old links to Growth or Money in open Total worth.
 - **Words to know:** each word with its **?** beside it.
 - **Time range:** **1M** · **3M** · **6M** · **1Y** · **All** · **Since I bought** (screen readers hear "1 month", "3 months", "6 months", "1 year", "All of it", "Since your first buy")
-- **Show in:** **$** · **%** (screen readers hear "Dollars" and "Percent"). Only on Growth and Funds.
+- **Show in:** **$** · **%** (screen readers hear "Dollars" and "Percent"). Only on How each option grew and Funds.
 - **Show as a table** · **Hide the table** (newest day first)
 - **Loading:** Loading the graph…
 - **If it can't load:** Big Bucks couldn't load this graph just now. Please try again in a minute. · **Try again**
@@ -586,33 +586,24 @@ Redrawn for Dad, 2026-12-18: her total worth next to what she's put in (it was f
 
 - Your total worth, next to the money you've put in (minus what you've taken out). The gap between them is what your money earned.
 - **Words to know:** Total worth · Net deposits · Money earned
-- **Above the chart:** **Worth now** {amount} · **You put in** {amount} · **Your money earned** {amount, signed} (green when up; calm purple when down, never red). When it's down, the same sentence as on Money in: Right now your total worth is less than you put in. Funds go up and down, so that can change.
+- **Above the chart:** **Worth now** {amount} · **You put in** {amount} · **Your money earned** {amount, signed} (green when up; calm purple when down, never red). When it's down: Right now your total worth is less than you put in. Funds go up and down, so that can change.
 - The key: **Total worth** (purple line) · **You put in** (grey line) · **Your money earned** (the shaded gap).
 - **Money in** (a filled dot) · **Money out** (a hollow dot) · A dot marks a day you put money in or took it out, so new money isn't mistaken for growth.
 - **Tooltip:** Total worth · You put in · Your money earned · Savings · GICs · Funds (each kind she's had in the time shown), and on a day money moved: You put in {amount} that day / You took out {amount} that day.
 - **Table:** Day · Total · You put in · Earned · each option · Money in or out
-- **For screen readers, on the graph:** Total worth over time: {amount} today. Then the same sentence as Money in's graph.
+- **For screen readers, on the graph:** Total worth over time: {amount} today. Then: So far, your money has earned {amount}. 🎉 / Right now your total worth is {amount} less than you put in. Funds go up and down, so that can change. / Your total worth is the same as the money you put in.
 
-### Growth by option
+### How each option grew (a second card on Total worth, detailed view only)
 
+It shares Total worth's time buttons.
+
+- **Above the graph:** Since {date}, the same time as the graph above.
 - How much each option grew by itself. Money you put in or take out doesn't count, only what it earned.
 - **Words to know:** Growth · Risk
 - The key: each option with its growth, like **+1.11%** (or in dollars, **+$4.50**).
 - The same dots as Total worth, on the line where the money moved. **Tooltip:** {option} · You put in {amount} that day
 - **When she has savings:** Savings interest arrives on the 1st of each month, so the savings line steps up a little then.
 - Savings grows slow and steady, GICs grow in a step when they're ready, and funds bounce up and down.
-
-### Money in vs money earned
-
-- Money in is everything you've put in, minus what you've taken out. The gap up to your total worth is what your money earned.
-- **Words to know:** Net deposits · Money earned
-- Above the graph, big: **Money earned so far** · **{amount}** (like +$21.64, or −$13.95)
-- Under it:
-  - **When she's earned money:** That's what your money has made for you. 🎉
-  - **When she's behind:** Right now your total worth is less than you put in. Funds go up and down, so that can change.
-  - **When it's level:** Your total worth is the same as the money you put in.
-- **For screen readers, on the graph:** So far, your money has earned {amount}. 🎉 / Right now your total worth is {amount} less than you put in. Funds go up and down, so that can change. / Your total worth is the same as the money you put in.
-- The key: **Total worth** {amount} · **Money in** {amount}. **Table:** Day · Money in · Total worth · Earned
 
 ### My mix today
 
@@ -1022,7 +1013,7 @@ The last line is added only when "Make it yours" is on for her.
 
 - **What will it buy? 💡**: Prices slowly go up over time. That's called inflation. · Turn on "What will it buy?" on Home to see what your money will buy later. · **Show me** opens Home.
 - **What if? 🤔**: See what would have happened if all your money had gone into just one place. · It's a look back, not a scorecard. · **Show me** opens What if?
-- **Compare the markets 🌎**: See how the three funds did over the same time. · Different markets go up and down differently. · **Show me** opens Graphs → Markets.
+- **Compare the markets 🌎**: See how the three funds did over the same time. · Different markets go up and down differently. · **Show me** opens Graphs → Funds, at Compare the markets.
 - **Why did you sell? ✏️**: After you sell part of a fund, you can write down why. · Later, you can look back and see what you were thinking.
 - **Your monthly statement 📄**: Each month, see where your money started, what came in and went out, what it earned, and where it ended. · **Show me** opens Statements.
 - **A simpler view 👀**: Like big numbers and fewer graphs? Tap "Simpler view" at the bottom of Home. · You can switch back any time. · **Show me** opens Home.
@@ -1073,7 +1064,7 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
   - Interest counts when it would really be paid, just like your real money.
 - **Never:** "you lost", "you could have", "wrong", "mistake" (a test checks).
 
-### Compare the markets (Graphs, detailed only)
+### Compare the markets (at the bottom of Graphs → Funds, detailed only)
 
 - **Intro:** Same time, different markets. Each fund follows a different group of companies.
 - **Ranges:** 1M · 3M · 1Y · 2Y · Since you started

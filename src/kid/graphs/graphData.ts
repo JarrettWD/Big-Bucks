@@ -8,21 +8,14 @@ import { OPTION } from '../../lib/colours';
 import { formatCents, toCents, type Cents } from '../../lib/money';
 import { fundLabel } from '../fundNames';
 
-export type GraphTab = 'worth' | 'growth' | 'money' | 'mix' | 'gics' | 'funds' | 'markets';
-/**
- * The tabs she sees (stage 11): the simpler view keeps three graphs; Compare the markets appears
- * when its switch is on (detailed only). What if? has its own tab at the bottom (2026-12-18).
- */
-export function visibleTabs(
-  mode: 'basic' | 'detailed',
-  features: Record<string, boolean>,
-): GraphTab[] {
-  const base: GraphTab[] =
-    mode === 'basic'
-      ? ['worth', 'mix', 'money']
-      : ['worth', 'growth', 'money', 'mix', 'gics', 'funds'];
-  if (features.markets && mode === 'detailed') base.push('markets');
-  return base;
+/** The tabs, in one row (Dad, 2026-12-18). */
+export type GraphTab = 'worth' | 'mix' | 'gics' | 'funds';
+/** Every graph: Total worth also holds "How each option grew", and Funds "Compare the markets". */
+export type GraphName = GraphTab | 'growth' | 'markets';
+
+/** The simpler view keeps two. What if? has its own tab at the bottom. */
+export function visibleTabs(mode: 'basic' | 'detailed'): GraphTab[] {
+  return mode === 'basic' ? ['worth', 'mix'] : ['worth', 'mix', 'gics', 'funds'];
 }
 
 export type WorthRange = '1M' | '3M' | '1Y' | 'All';

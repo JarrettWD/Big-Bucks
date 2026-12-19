@@ -21,7 +21,8 @@ import {
 import {
   BIG_DAYS_NOTE,
   bigMoveWords,
-  earnedNote,
+  BEHIND_NOTE,
+  since,
   earnedSentence,
   flowWords,
   fundChange,
@@ -247,10 +248,10 @@ describe('graph wording', () => {
     expect(earnedSentence('-1395')).toBe(
       'Right now your total worth is $13.95 less than you put in. Funds go up and down, so that can change.',
     );
-    expect(earnedNote(1876)).toBe('That’s what your money has made for you. 🎉');
-    expect(earnedNote(-1)).toBe(
+    expect(BEHIND_NOTE).toBe(
       'Right now your total worth is less than you put in. Funds go up and down, so that can change.',
     );
+    expect(since('Sep 18')).toBe('Since Sep 18, the same time as the graph above.');
     expect(earnedSentence(0)).toBe('Your total worth is the same as the money you put in.');
   });
   it('names money in and out', () => {

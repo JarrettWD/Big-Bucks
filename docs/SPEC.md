@@ -199,11 +199,13 @@ A declined request keeps its reason ("Wait until after Christmas") so the girl l
 
 The Graphs tab shows how each option has grown and teaches risk against reward. The Home tab's totals and sparklines are covered under App layout & screens.
 
+**One row of four tabs** (Dad, 2026-12-18): Total worth, Mix, GICs and Funds. Growth by option is the card "How each option grew" on Total worth, sharing its time buttons. Money in vs money earned is part of Total worth. Compare the markets is at the bottom of Funds. The basic view has Total worth and Mix.
+
 | Graph | Type | What it teaches | Time ranges |
 |---|---|---|---|
 | Total worth over time | Her total worth (line) next to what she's put in, deposits minus withdrawals (grey step line), with the gap shaded (Dad, 2026-12-18; it was a stacked area, one colour per option) | The gap is what her money earned | 1M, 3M, 1Y, All |
 | Growth by option | One line per option (savings, GICs, each stock fund), % gain since first deposit | Risk vs reward side by side: smooth savings, stepped GICs, bumpy stocks | 1M, 3M, 1Y, All |
-| Money in vs money earned | Two lines: total deposited vs current value | The gap between them is what investing earned | All |
+| Money in vs money earned | Part of Total worth over time since 2026-12-18 (it was two lines: total deposited vs current value) | The gap between them is what investing earned | All |
 | My mix today | Donut: % in savings, GICs, Dow, Nasdaq-100, TSX | Diversification | Now |
 | GIC ladder | Timeline bars, one per GIC, to its maturity date | When money unlocks | Next 24 months |
 | Stock fund detail | Line of each fund's unit value, with her buy and sell points marked | Buying low and selling high is hard to time | 1M, 3M, 6M, since first purchase |

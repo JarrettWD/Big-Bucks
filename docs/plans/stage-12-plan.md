@@ -121,6 +121,7 @@ Each step waits for Dad's OK before the next. Read-only checks can be done in th
 **After 11:45 am:**
 1. Backup by hand; counts recorded.
 2. `db push --dry-run`: exactly block 2's migrations, listed on Dec 31. Dad reviews.
+   - The list so far (Dec 18): the 25 on `block-2` that aren't on main, from `20261201000000_big_market_days.sql` to `20261218000000_fund_paid.sql`. **`20261218000000_fund_paid.sql` joined on Dec 18** (Dad): one read-only function, `kid_fund_paid`, for "You paid $X a unit" on the fund charts. It moves no money.
 3. `db push`; up-to-date check.
 4. Edge Functions only if block 2 changed one (the maturity notice and the notes job are in SQL, so none is expected). If one is deployed, its new version is confirmed active.
 5. Deploy to GitHub Pages; confirm the live bundle.
@@ -222,11 +223,14 @@ Tell me when each is done (with request numbers and times), and I'll check it re
 4. **`launched_at` set.** Then check that `prelaunch_reset` now refuses.
 5. **The girls' accounts** with the setup script.
 6. **Every phase 2 feature switched to "Everyone"** in Settings, **before either girl signs in** (Dad, 2026-11-27). When she finishes onboarding, every feature already on for her is marked as seen, so she never gets its "What's new" card (some of those cards were written before later wording changes, for example the inflation switch's old name). A feature switched on after that would show her its card.
-   - All nine switches: wish list, personalisation, badges, inflation, what-if, compare the markets, reflection, statements, view modes.
+   - All nine switches: wish list, personalisation, badges, inflation, **What if?**, compare the markets, reflection, statements, view modes.
+   - **What if? is now its own tab at the bottom** (Dad, 2026-12-18), so if its switch is missed, the girls' bottom bar has no What if? at all. Set it to Everyone with the others.
    - Start date **Jan 9, today**. A switch counts only from its start date, so a Jan 10 start would still be off when she onboards.
    - **Read-only check before step 7** (SQL Editor): every row says `true`.
      `select a.name, f.name as feature, public.feature_enabled(f.name, a.id) from public.accounts a cross join public.feature_list() f where not a.is_test order by 1, f.sort_order;`
-     If any row says `false`, stop: don't let a girl sign in until it's fixed.
+     There are **18 rows**: nine features for each girl, with one `whatif` row each. If any row says `false`, or a row is missing, stop: don't let a girl sign in until it's fixed.
+     `select count(*) as rows, count(*) filter (where public.feature_enabled(f.name, a.id)) as switched_on, count(*) filter (where f.name = 'whatif' and public.feature_enabled(f.name, a.id)) as what_if_on from public.accounts a cross join public.feature_list() f where not a.is_test;`
+     The short answer, for the same check: **18, 18, 2**.
 7. **Each girl, one at a time:** install on her phone, log in with her username and PIN, onboarding, the agreement (version 2, "matures") signed by her and countersigned by Dad.
 8. **The deposit cap:** if Dad wants a different starting cap than $1,000, change it now. Both girls get the notice, which ticks that box. Otherwise it's ticked the first time it changes.
 9. **Read-only:** reconcile clean for both girls; no alerts; the parent log has every step.

@@ -157,6 +157,18 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: one row of tabs on Graphs (Dec 18)
+
+Screens only: no migration, no database function, no money logic, so no local time machine run (CI runs it).
+
+- **Tabs:** Total worth, Mix, GICs, Funds, in one row at every size. The simpler view has Total worth and Mix.
+- **Growth** is now "How each option grew", a second card on Total worth. One set of time buttons above both cards moves both, and the card says which day it counts from.
+- **Money in** is part of Total worth, so its own graph is gone.
+- **Compare the markets** is at the bottom of Funds, when its switch is on.
+- **Old links:** Growth and Money in open Total worth. Markets, which its What's new card still names, opens Funds and goes straight to the card.
+- **Stage 12 checklist:** What if? is named in launch step 6, with a one-line check (18, 18, 2). `20261218000000_fund_paid.sql` is on the Jan 2 migration list.
+- **Tests first:** the tab row at 360px (normal and large text, the app's font and a wide one) and the old links failed before the change.
+
 ### Block 2: Total worth shows worth next to what she put in (Dec 18)
 
 Screens only: no migration and no new database function. `money_in_vs_earned` already gives worth, put in and earned for every day, with its known answers in `graphs_test.sql`, and `daily_balances` gives the breakdown. So no local time machine run (CI runs it).

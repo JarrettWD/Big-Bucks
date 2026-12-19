@@ -140,8 +140,14 @@ test('every kid gets What if? once its switch says Everyone, not only test accou
 
 test('Compare the markets: three lines from the same start', async ({ page }) => {
   await signInSky(page);
+  // At the bottom of Funds (Dad, 2026-12-18). What's new still links to where it used to be.
   await page.goto('./kid/graphs?g=markets');
-  await expect(page.getByRole('tab', { name: 'Markets' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Funds' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('section.graph h2')).toHaveText([
+    'Stock fund detail',
+    'Compare the markets 🌎',
+  ]);
+  await expect(page.getByRole('heading', { name: 'Compare the markets 🌎' })).toBeInViewport();
   await expect(page.locator('.graph__legend li')).toHaveCount(3);
   await page.getByRole('button', { name: '1M' }).click();
   await expect(page.locator('.graph__legend li')).toHaveCount(3);
@@ -232,7 +238,16 @@ test('basic: big numbers, fewer graphs, the simple statement; then back', async 
   );
   expect(v.m).toBe('basic');
   await page.goto('./kid/graphs');
-  await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix', 'Money in']);
+  await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix']);
+  await expect(page.locator('section.graph h2')).toHaveText(['Total worth over time']);
+  // Links to graphs the simpler view leaves out open Total worth.
+  for (const g of ['growth', 'money', 'funds', 'markets']) {
+    await page.goto(`./kid/graphs?g=${g}`);
+    await expect(page.getByRole('tab', { name: 'Total worth' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  }
   await expect(page.getByRole('link', { name: 'What if?' })).toBeVisible();
   await page.goto('./kid/statements');
   await expect(page.locator('.stmt__line').filter({ hasText: 'Earned' })).toHaveCount(1);

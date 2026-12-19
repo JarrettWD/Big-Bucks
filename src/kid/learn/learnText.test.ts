@@ -239,28 +239,10 @@ describe('the inflation view', () => {
 });
 
 describe('graphs in each view', () => {
-  const on = { whatif: true, markets: true };
-  it('detailed: every graph, plus Markets when it is on', () => {
-    expect(visibleTabs('detailed', on)).toEqual([
-      'worth',
-      'growth',
-      'money',
-      'mix',
-      'gics',
-      'funds',
-      'markets',
-    ]);
-    expect(visibleTabs('detailed', {})).toEqual([
-      'worth',
-      'growth',
-      'money',
-      'mix',
-      'gics',
-      'funds',
-    ]);
+  it('detailed: one row of four', () => {
+    expect(visibleTabs('detailed')).toEqual(['worth', 'mix', 'gics', 'funds']);
   });
-  it('basic: three graphs, and never Compare the markets', () => {
-    expect(visibleTabs('basic', on)).toEqual(['worth', 'mix', 'money']);
-    expect(visibleTabs('basic', {})).toEqual(['worth', 'mix', 'money']);
+  it('basic: Total worth and Mix', () => {
+    expect(visibleTabs('basic')).toEqual(['worth', 'mix']);
   });
 });

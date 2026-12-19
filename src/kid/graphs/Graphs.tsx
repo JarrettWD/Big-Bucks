@@ -1,22 +1,23 @@
-// The Graphs tab: six graphs, one at a time, picked with tabs at the top
-// (Dad's decision, 2026-10-03). Each graph has one sentence on what it shows,
+// The Graphs tab: one row of four tabs (Dad, 2026-12-18). Total worth also holds "How each option
+// grew", and Funds holds "Compare the markets", each in its own card. Each graph has one sentence on what it shows,
 // a ? for its key words, names beside every colour (never colour alone), and
 // "Show as a table" so every number can be read without seeing the graph.
 //
 //   graph_ranges(account)                 today, and where each range starts
-//   daily_balances(account, from, to)     Total worth over time
-//   growth_by_option(account, from, to)   Growth by option ($ or %)
-//   money_in_vs_earned(account)           Money in vs money earned
+//   daily_balances(account, from, to)     Total worth over time: worth, and its parts
+//   money_in_vs_earned(account)           Total worth over time: put in, and earned
+//   growth_by_option(account, from, to)   How each option grew ($ or %)
 //   my_mix(account)                       My mix today
 //   gic_ladder(account)                   GIC ladder
 //   fund_chart(account, fund, from)       Stock fund detail ($ or %)
+//   kid_market_compare(account, range)    Compare the markets (when its switch is on)
 //
 // Every figure and date comes from the database. This file is loaded only when
 // the Graphs tab opens, so Recharts never slows the other screens.
 // Wording: docs/MESSAGES.md §10.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Area, ComposedChart, Line, LineChart, ReferenceLine, Tooltip } from 'recharts';
 import {
   ACTIVE_DOT,
@@ -53,7 +54,6 @@ import {
 } from '../../charts/chartStyle';
 import { Explain } from '../../components/Glossary';
 import { Updating } from '../../components/Updating';
-import { INK } from '../../lib/colours';
 import { daysBetween, formatDate, formatRate, termLabel } from '../../lib/format';
 import { formatCents, toCents, type Cents } from '../../lib/money';
 import { supabase } from '../../lib/supabase';
@@ -81,6 +81,7 @@ import {
   type FundInfo,
   type FundRange,
   type FundRow,
+  type GraphName,
   type GraphTab,
   type GrowthPoint,
   type LadderRow,
@@ -109,10 +110,9 @@ interface Base {
 export default function Graphs() {
   const { view, summary } = useKid();
   const [params, setParams] = useSearchParams();
-  const asked = params.get('g') as GraphTab | null;
-  // Stage 11: the tabs depend on her view and the learning switches.
-  const tabs = visibleTabs(summary.viewMode, summary.features);
-  const tab: GraphTab = asked && tabs.includes(asked) ? asked : 'worth';
+  const asked = params.get('g');
+  const tabs = visibleTabs(summary.viewMode); // the simpler view has fewer (stage 11)
+  const tab = tabs.find((t) => t === asked) ?? 'worth';
   const accountId = view.accountId;
   const ranges = useRpc<Ranges>('graph_ranges', accountId ? { p_account_id: accountId } : null);
   const [funds, setFunds] = useState<FundInfo[] | null>(null);
@@ -153,14 +153,18 @@ export default function Graphs() {
     pick(tabs[(go[e.key] + tabs.length) % tabs.length], true);
   };
 
-  // What if? has its own tab now; What's new, and any older link, still says ?g=whatif.
-  if ((asked as string) === 'whatif') return <Navigate to={`${view.base}/whatif`} replace />;
+  // Graphs that moved: What's new, and any older link, still names them.
+  if (asked === 'whatif') return <Navigate to={`${view.base}/whatif`} replace />;
+  if (asked === 'growth' || asked === 'money')
+    return <Navigate to={`${view.base}/graphs`} replace />;
+  if (asked === 'markets') return <Navigate to={`${view.base}/graphs?g=funds#markets`} replace />;
 
   let body: ReactNode;
-  if (summary.updating) body = <Updating updating>{null}</Updating>;
-  else if (ranges.error || fundsError) body = <Failed retry={ranges.retry} />;
+  const alone = (shown: ReactNode) => <GraphCard graph={tab}>{shown}</GraphCard>;
+  if (summary.updating) body = alone(<Updating updating>{null}</Updating>);
+  else if (ranges.error || fundsError) body = alone(<Failed retry={ranges.retry} />);
   else if (!accountId || !ranges.data || !funds)
-    body = <p className="muted graph__loading">{T.LOADING}</p>;
+    body = alone(<p className="muted graph__loading">{T.LOADING}</p>);
   else {
     const base: Base = {
       accountId,
@@ -171,13 +175,18 @@ export default function Graphs() {
     };
     body = (
       <>
-        {tab === 'worth' && <WorthGraph base={base} />}
-        {tab === 'growth' && <GrowthGraph base={base} />}
-        {tab === 'money' && <MoneyGraph base={base} />}
-        {tab === 'mix' && <MixGraph base={base} />}
-        {tab === 'gics' && <LadderGraph base={base} />}
-        {tab === 'funds' && <FundGraph base={base} />}
-        {tab === 'markets' && <MarketsGraph base={base} />}
+        {tab === 'worth' && <WorthTab base={base} growth={summary.viewMode === 'detailed'} />}
+        {tab === 'mix' && (
+          <GraphCard graph="mix">
+            <MixGraph base={base} />
+          </GraphCard>
+        )}
+        {tab === 'gics' && (
+          <GraphCard graph="gics">
+            <LadderGraph base={base} />
+          </GraphCard>
+        )}
+        {tab === 'funds' && <FundsTab base={base} markets={!!summary.features.markets} />}
       </>
     );
   }
@@ -205,27 +214,84 @@ export default function Graphs() {
           </button>
         ))}
       </div>
-      <section
-        className="card graph"
+      <div
+        className="graphs__panel"
         role="tabpanel"
         id={`${id}-panel`}
         aria-labelledby={`${id}-tab-${tab}`}
       >
-        <div className="graph__head">
-          <h2 className="graph__title">{T.HEADING[tab]}</h2>
-          <p className="muted">{T.WHAT[tab]}</p>
-          <ul className="graph__terms" aria-label={T.WORDS}>
-            {T.TERMS[tab].map((term) => (
-              <li key={term}>
-                {term}
-                <Explain term={term} />
-              </li>
-            ))}
-          </ul>
-        </div>
         {body}
-      </section>
+      </div>
     </div>
+  );
+}
+
+/** One graph in its card: its name, a sentence on what it shows, and its **?** words. */
+function GraphCard({ graph, children }: { graph: GraphName; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="card graph" aria-labelledby={id}>
+      <div className="graph__head">
+        <h2 className="graph__title" id={id}>
+          {T.HEADING[graph]}
+        </h2>
+        <p className="muted">{T.WHAT[graph]}</p>
+        <ul className="graph__terms" aria-label={T.WORDS}>
+          {T.TERMS[graph].map((term) => (
+            <li key={term}>
+              {term}
+              <Explain term={term} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Total worth, then how each option grew; one set of time buttons moves both. */
+function WorthTab({ base, growth }: { base: Base; growth: boolean }) {
+  const [range, setRange] = useState<WorthRange>('3M');
+  return (
+    <>
+      <RangeChoice ranges={WORTH_RANGES} value={range} onChange={setRange} />
+      <GraphCard graph="worth">
+        <WorthGraph base={base} range={range} />
+      </GraphCard>
+      {growth && (
+        <GraphCard graph="growth">
+          <GrowthGraph base={base} range={range} />
+        </GraphCard>
+      )}
+    </>
+  );
+}
+
+/** Her funds, then the three markets side by side when that switch is on. */
+function FundsTab({ base, markets }: { base: Base; markets: boolean }) {
+  const { hash } = useLocation();
+  const [fundReady, setFundReady] = useState(false);
+  const [marketsReady, setMarketsReady] = useState(false);
+  const bottom = useRef<HTMLDivElement>(null);
+  // A link to Compare the markets goes straight to it, once everything above it has its size.
+  const go = hash === '#markets' && markets && fundReady && marketsReady;
+  useEffect(() => {
+    if (go) bottom.current?.scrollIntoView();
+  }, [go]);
+  return (
+    <>
+      <GraphCard graph="funds">
+        <FundGraph base={base} onReady={setFundReady} />
+      </GraphCard>
+      {markets && (
+        <div ref={bottom} className="graphs__markets">
+          <GraphCard graph="markets">
+            <MarketsGraph base={base} onReady={setMarketsReady} />
+          </GraphCard>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -401,8 +467,7 @@ const WORTH_LINE: OptionInfo = { key: 'total', name: T.LINE_TOTAL, colour: '#5B3
 const PUT_IN: OptionInfo = { key: 'put_in', name: T.PUT_IN, colour: LIGHT.guide, dash: '' };
 
 /** What it's worth next to what she put in; the gap is what her money earned (Dad, 2026-12-18). */
-function WorthGraph({ base }: { base: Base }) {
-  const [range, setRange] = useState<WorthRange>('3M');
+function WorthGraph({ base, range }: { base: Base; range: WorthRange }) {
   const q = useRpc<DailyBalance[]>('daily_balances', {
     p_account_id: base.accountId,
     p_from: worthFrom(base.ranges, range),
@@ -412,9 +477,6 @@ function WorthGraph({ base }: { base: Base }) {
   const accent = seriesColour(WORTH_LINE.key, WORTH_LINE.colour);
   return (
     <>
-      <div className="graph__controls">
-        <RangeChoice ranges={WORTH_RANGES} value={range} onChange={setRange} />
-      </div>
       <Loaded q={q} empty={(d) => d.every((r) => toCents(r.total_cents) === 0n)}>
         {(d) => (
           <Loaded q={money} empty={() => false}>
@@ -452,9 +514,7 @@ function WorthGraph({ base }: { base: Base }) {
                       },
                     ]}
                   />
-                  {toCents(last.earned) < 0n && (
-                    <p className="graph__headline">{T.earnedNote(last.earned)}</p>
-                  )}
+                  {toCents(last.earned) < 0n && <p className="graph__headline">{T.BEHIND_NOTE}</p>}
                   <Figure
                     label={`${T.HEADING.worth}: ${formatCents(last.total)} today. ${T.earnedSentence(last.earned)}`}
                   >
@@ -566,10 +626,9 @@ function WorthGraph({ base }: { base: Base }) {
   );
 }
 
-// ---------------------------------------------------------------- 2. Growth by option
+// ---------------------------------------------------------------- 2. How each option grew
 
-function GrowthGraph({ base }: { base: Base }) {
-  const [range, setRange] = useState<WorthRange>('3M');
+function GrowthGraph({ base, range }: { base: Base; range: WorthRange }) {
   const [unit, setUnit] = useState<Unit>('pct');
   const q = useRpc<GrowthPoint[]>('growth_by_option', {
     p_account_id: base.accountId,
@@ -579,7 +638,6 @@ function GrowthGraph({ base }: { base: Base }) {
   return (
     <>
       <div className="graph__controls">
-        <RangeChoice ranges={WORTH_RANGES} value={range} onChange={setRange} />
         <UnitChoice value={unit} onChange={setUnit} />
       </div>
       <Loaded q={q} empty={(d) => d.length === 0}>
@@ -595,6 +653,7 @@ function GrowthGraph({ base }: { base: Base }) {
           );
           return (
             <>
+              <p className="muted graph__since">{T.since(formatDate(rows[0].day, base.year))}</p>
               <Figure
                 label={`${T.HEADING.growth}: ${shown.map((o) => `${o.name} ${show(last[o.key])}`).join(', ')}`}
               >
@@ -692,120 +751,7 @@ function GrowthGraph({ base }: { base: Base }) {
   );
 }
 
-// ---------------------------------------------------------------- 3. Money in vs money earned
-
-const MONEY_IN: OptionInfo = {
-  key: 'money_in',
-  name: T.LINE_MONEY_IN,
-  colour: INK.inkSoft,
-  dash: '7 5',
-};
-
-function MoneyGraph({ base }: { base: Base }) {
-  const fill = useFillId();
-  const q = useRpc<MoneyInRow[]>('money_in_vs_earned', { p_account_id: base.accountId });
-  return (
-    <Loaded q={q} empty={(d) => d.length === 0}>
-      {(d) => {
-        const last = d[d.length - 1];
-        const data = d.map((r) => ({
-          day: r.day,
-          money_in: plot(r.net_deposits_cents),
-          total: plot(r.total_cents),
-        }));
-        const ticks = niceTicks([0, ...data.flatMap((r) => [r.money_in, r.total])], 100);
-        const total = seriesColour(WORTH_LINE.key, WORTH_LINE.colour);
-        return (
-          <>
-            <div className="earned">
-              <p className="earned__label">{T.EARNED_LABEL}</p>
-              <p className="earned__amount">{formatCents(last.earned_cents, { sign: true })}</p>
-              <p className="graph__headline">{T.earnedNote(last.earned_cents)}</p>
-            </div>
-            <Figure label={`${T.HEADING.money}: ${T.earnedSentence(last.earned_cents)}`}>
-              <ComposedChart data={data} margin={CHART_MARGIN}>
-                <ChartGrid />
-                <FillFade id={fill} colour={total} />
-                <DayAxis days={data.map((r) => r.day)} format={(d) => formatDate(d, base.year)} />
-                <ValueAxis ticks={ticks} format={axisDollars} />
-                <Tooltip
-                  {...TIP}
-                  content={({ active, label }) => {
-                    const r = d.find((x) => x.day === label);
-                    if (!active || !r) return null;
-                    return (
-                      <ChartTip
-                        title={formatDate(r.day, base.year)}
-                        lines={[
-                          { name: T.LINE_TOTAL, value: formatCents(r.total_cents), o: WORTH_LINE },
-                          {
-                            name: T.LINE_MONEY_IN,
-                            value: formatCents(r.net_deposits_cents),
-                            o: MONEY_IN,
-                          },
-                          {
-                            name: T.COL_EARNED,
-                            value: formatCents(r.earned_cents, { sign: true }),
-                          },
-                        ]}
-                      />
-                    );
-                  }}
-                />
-                <Area
-                  dataKey="total"
-                  name={T.LINE_TOTAL}
-                  type="linear"
-                  {...LINE}
-                  stroke={total}
-                  fill={`url(#${fill})`}
-                  fillOpacity={1}
-                  activeDot={ACTIVE_DOT}
-                  dot={flowDot(() => undefined, total, { index: data.length - 1, colour: total })}
-                />
-                <Line
-                  dataKey="money_in"
-                  name={T.LINE_MONEY_IN}
-                  type="stepAfter"
-                  {...LINE}
-                  stroke={seriesColour(MONEY_IN.key, MONEY_IN.colour)}
-                  strokeDasharray={MONEY_IN.dash}
-                  dot={false}
-                  activeDot={ACTIVE_DOT}
-                />
-              </ComposedChart>
-            </Figure>
-            <Key
-              items={[
-                { o: WORTH_LINE, kind: 'line', value: formatCents(last.total_cents) },
-                { o: MONEY_IN, kind: 'line', value: formatCents(last.net_deposits_cents) },
-              ]}
-            />
-            <TableToggle caption={T.HEADING.money}>
-              <Head labels={[T.COL_DAY, T.LINE_MONEY_IN, T.LINE_TOTAL, T.COL_EARNED]} />
-              <tbody>
-                {[...d].reverse().map((r) => (
-                  <tr key={r.day}>
-                    <Cells
-                      cells={[
-                        { label: T.COL_DAY, value: formatDate(r.day, base.year) },
-                        { label: T.LINE_MONEY_IN, value: formatCents(r.net_deposits_cents) },
-                        { label: T.LINE_TOTAL, value: formatCents(r.total_cents) },
-                        { label: T.COL_EARNED, value: formatCents(r.earned_cents, { sign: true }) },
-                      ]}
-                    />
-                  </tr>
-                ))}
-              </tbody>
-            </TableToggle>
-          </>
-        );
-      }}
-    </Loaded>
-  );
-}
-
-// ---------------------------------------------------------------- 4. My mix today
+// ---------------------------------------------------------------- 3. My mix today
 
 function MixGraph({ base }: { base: Base }) {
   const q = useRpc<MixRow[]>('my_mix', { p_account_id: base.accountId });
@@ -855,7 +801,7 @@ function MixGraph({ base }: { base: Base }) {
   );
 }
 
-// ---------------------------------------------------------------- 5. GIC ladder
+// ---------------------------------------------------------------- 4. GIC ladder
 
 function LadderGraph({ base }: { base: Base }) {
   const q = useRpc<LadderRow[]>('gic_ladder', { p_account_id: base.accountId });
@@ -917,7 +863,7 @@ function LadderGraph({ base }: { base: Base }) {
   );
 }
 
-// ---------------------------------------------------------------- 6. Stock fund detail
+// ---------------------------------------------------------------- 5. Stock fund detail
 
 /** The fund's change and her money's change, labelled apart, and why they differ. */
 function FundFiguresBlock({ figures }: { figures: T.FundFigures }) {
@@ -974,7 +920,7 @@ const marksOn = (r: FundRow): MarkKind[] => [
   ...(r.sell ? (['sell'] as const) : []),
 ];
 
-function FundGraph({ base }: { base: Base }) {
+function FundGraph({ base, onReady }: { base: Base; onReady: (ready: boolean) => void }) {
   const [fund, setFund] = useState(base.funds[0]?.id ?? 'dow');
   const [rangeWanted, setRange] = useState<FundRange>('3M');
   const [unit, setUnit] = useState<Unit>('cents');
@@ -991,6 +937,10 @@ function FundGraph({ base }: { base: Base }) {
     p_account_id: base.accountId,
     p_fund_id: fund,
   }).data;
+  const ready = !!q.data;
+  useEffect(() => {
+    if (ready) onReady(true);
+  }, [ready, onReady]);
   const fill = useFillId();
   const info = base.options.find((o) => o.key === fund)!;
   const colour = seriesColour(info.key, info.colour);
@@ -1198,7 +1148,7 @@ function FundGraph({ base }: { base: Base }) {
   );
 }
 
-// ---------------------------------------------------------------- 7. Compare the markets (stage 11)
+// ---------------------------------------------------------------- 6. Compare the markets (stage 11)
 
 type MarketRange = '1M' | '3M' | '1Y' | '2Y' | 'start';
 const MARKET_RANGES: MarketRange[] = ['1M', '3M', '1Y', '2Y', 'start'];
@@ -1215,12 +1165,16 @@ interface MarketCompare {
   }[];
 }
 
-function MarketsGraph({ base }: { base: Base }) {
+function MarketsGraph({ base, onReady }: { base: Base; onReady: (ready: boolean) => void }) {
   const [range, setRange] = useState<MarketRange>('1Y');
   const q = useRpc<MarketCompare>('kid_market_compare', {
     p_account_id: base.accountId,
     p_range: range,
   });
+  const ready = !!q.data;
+  useEffect(() => {
+    if (ready) onReady(true);
+  }, [ready, onReady]);
   return (
     <>
       <div className="graph__controls">
@@ -1256,7 +1210,9 @@ function MarketsGraph({ base }: { base: Base }) {
             ),
           ]);
           const pct = (v: string | number | null) =>
-            v === null ? '–' : `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(2)}%`;
+            v === null
+              ? '–'
+              : `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(2)}%`.replace('-', '−');
           return (
             <>
               <Figure

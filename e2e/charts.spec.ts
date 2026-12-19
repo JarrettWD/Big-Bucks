@@ -117,7 +117,7 @@ for (const size of SIZES)
         await check(page, `charts-${name}-${size.name}-${text.name}`, text.scale);
         expect(await chartProblems(page), `${name}, ${text.name}`).toEqual([]);
       };
-      for (const g of ['worth', 'growth', 'money', 'mix']) {
+      for (const g of ['worth', 'mix']) {
         await page.goto(`./kid/graphs?g=${g}`);
         await expect(page.locator('.ch-figure svg').first()).toBeVisible();
         await look(g);
@@ -127,7 +127,7 @@ for (const size of SIZES)
       await look('worth-1y');
       await page.getByRole('button', { name: '1 month' }).click();
       await look('worth-1m');
-      await page.getByRole('button', { name: 'Show as a table' }).click();
+      await page.getByRole('button', { name: 'Show as a table' }).first().click();
       await look('worth-table');
       await page.goto('./kid/graphs?g=funds');
       for (const fund of ['Dow Jones', 'Nasdaq-100', 'TSX']) {
@@ -210,11 +210,11 @@ test('if what she paid can’t load, the chart still shows, without the line', a
 
 test('each thing keeps its colour in every range and on every chart', async ({ page }) => {
   await signIn(page);
-  await page.goto('./kid/graphs?g=growth');
+  await page.goto('./kid/graphs');
   const colours = () =>
     page.evaluate(() =>
       Object.fromEntries(
-        [...document.querySelectorAll('.key .key__item')].map((li) => [
+        [...document.querySelectorAll('section.graph:last-child .key .key__item')].map((li) => [
           li.querySelector('.ch-key__name')!.textContent,
           getComputedStyle(li.querySelector('svg > :last-child')!).stroke,
         ]),
@@ -223,7 +223,7 @@ test('each thing keeps its colour in every range and on every chart', async ({ p
   const seen: Record<string, string> = {};
   for (const range of ['1 month', '3 months', '1 year', 'All of it']) {
     await page.getByRole('button', { name: range }).click();
-    await expect(page.locator('.key__item').first()).toBeVisible();
+    await expect(page.locator('section.graph:last-child .key__item').first()).toBeVisible();
     for (const [name, colour] of Object.entries(await colours())) {
       expect(colour, `${name}, ${range}`).toBe(seen[name] ?? colour);
       seen[name] = colour;
@@ -294,7 +294,7 @@ test('total worth: a tap says what it’s worth, what went in, what it earned, a
     await page.goto('./kid/graphs?g=worth');
     await page.addStyleTag({ content: `html { font-size: ${text.scale * 100}% !important; }` });
     await expect(page.locator('.ch-gap')).toHaveCount(1);
-    const chart = page.locator('.ch-figure');
+    const chart = page.locator('.ch-figure').first();
     await chart.scrollIntoViewIfNeeded();
     const b = (await chart.boundingBox())!;
     await page.touchscreen.tap(b.x + b.width * 0.8, b.y + b.height / 2);

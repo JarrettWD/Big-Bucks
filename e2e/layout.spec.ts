@@ -122,16 +122,16 @@ for (const size of SIZES) {
       await expect(page.locator('.trade__warnings li.is-caution')).toBeVisible();
       await check(page, `trade-break-${size.name}-${text.name}`, text.scale);
 
-      // Graphs: all six, the growth graph in dollars with its table open, and a fund
+      // Graphs: every tab, how each option grew in dollars with its table open, and a fund
       // with its big market days.
-      for (const g of ['worth', 'growth', 'money', 'mix', 'gics', 'funds']) {
+      for (const g of ['worth', 'mix', 'gics', 'funds']) {
         await page.goto(`./kid/graphs?g=${g}`);
         await expect(page.locator('.graph__figure, .ladder, .ch-donut').first()).toBeVisible();
         await check(page, `graphs-${g}-${size.name}-${text.name}`, text.scale);
       }
-      await page.goto('./kid/graphs?g=growth');
+      await page.goto('./kid/graphs');
       await page.getByRole('button', { name: 'Dollars' }).click();
-      await page.getByRole('button', { name: 'Show as a table' }).click();
+      await page.getByRole('button', { name: 'Show as a table' }).last().click();
       await expect(page.locator('.gtable')).toBeVisible();
       await check(page, `graphs-growth-table-${size.name}-${text.name}`, text.scale);
       await page.goto('./kid/graphs?g=funds');

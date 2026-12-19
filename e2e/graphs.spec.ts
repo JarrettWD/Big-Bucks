@@ -1,14 +1,14 @@
 // Stage 7 part 2c against the LOCAL Supabase (demo data): the Graphs tab. Each
 // graph's figures are checked against the database's own read functions. These
 // only read, so they run with the layout checks, before any test changes the demo.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { LocalDb } from '../scripts/timemachine/db.ts';
 import { formatDate } from '../src/lib/format.ts';
 import { formatCents } from '../src/lib/money.ts';
 import { signedPct } from '../src/kid/graphs/graphData.ts';
-import { earnedNote } from '../src/kid/graphs/graphText.ts';
 import { optionName } from '../src/kid/fundNames.ts';
 import { kid, kidSignIn } from './helpers';
+import { TEXT } from './layoutCheck';
 
 const ROBIN = `(select account_id from public.profiles where username = 'demo_robin')`;
 
@@ -31,9 +31,12 @@ async function openTab(page: Page, name: string) {
   await page.getByRole('tab', { name }).click();
   await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
 }
-async function showTable(page: Page) {
-  await page.getByRole('button', { name: 'Show as a table' }).click();
-  await expect(page.locator('.gtable')).toBeVisible();
+/** One graph's card, by its heading (Total worth has two). */
+const card = (page: Page, heading: string | RegExp) =>
+  page.locator('section.graph').filter({ has: page.getByRole('heading', { name: heading }) });
+async function showTable(where: Locator) {
+  await where.getByRole('button', { name: 'Show as a table' }).click();
+  await expect(where.locator('.gtable')).toBeVisible();
 }
 const today = async () => (await one<{ d: string }>(`select public.app_today()::text as d`)).d;
 const year = async () => Number((await today()).slice(0, 4));
@@ -62,6 +65,7 @@ test('total worth over time: the last point is Home’s total, with ranges and a
   ]);
   await expect(page.locator('.ch-gap')).toHaveCount(1);
 
+  const worthCard = card(page, 'Total worth over time');
   for (const [range, label] of [
     ['1M', '1 month'],
     ['All', 'All of it'],
@@ -77,13 +81,13 @@ test('total worth over time: the last point is Home’s total, with ranges and a
       `select balance_date::text as day, total_cents::text as total, net_flow_cents::text as flow
          from public.daily_balances(${ROBIN}, '${from}', public.app_today()) order by balance_date desc`,
     );
-    if (!(await page.locator('.gtable').isVisible())) await showTable(page);
-    const trs = page.locator('.gtable tbody tr');
+    if (!(await worthCard.locator('.gtable').isVisible())) await showTable(worthCard);
+    const trs = worthCard.locator('.gtable tbody tr');
     await expect(trs).toHaveCount(days.length);
     // Every day shown: earned = worth − put in, to the cent.
     const cents = (t: string) => BigInt(t.replace(/[$,.+]/g, '').replace('−', '-'));
     const col = (name: string) =>
-      page.locator(`.gtable td[data-label="${name}"]`).allTextContents();
+      worthCard.locator(`.gtable td[data-label="${name}"]`).allTextContents();
     const [worth, putIn, earned] = [
       await col('Total'),
       await col('You put in'),
@@ -108,7 +112,9 @@ test('total worth over time: the last point is Home’s total, with ranges and a
   }
 });
 
-test('growth by option: time-weighted %, and the $ / % switch', async ({ page }) => {
+test('how each option grew: time-weighted %, the $ / % switch, and the shared time buttons', async ({
+  page,
+}) => {
   const from = (
     await one<{ d: string }>(`select public.graph_ranges(${ROBIN}) -> 'worth' ->> '3M' as d`)
   ).d;
@@ -127,34 +133,57 @@ test('growth by option: time-weighted %, and the $ / % switch', async ({ page })
 
   await signIn(page);
   await page.goto('./kid/graphs');
-  await openTab(page, 'Growth');
-  await expect(page.getByRole('button', { name: 'Percent' })).toHaveAttribute(
+  const grew = card(page, 'How each option grew');
+  await expect(grew).toBeVisible();
+  await expect(grew.getByRole('button', { name: 'What does "Growth" mean?' })).toBeVisible();
+  await expect(grew.getByRole('button', { name: 'What does "Risk" mean?' })).toBeVisible();
+  await expect(grew.getByText(/^Savings interest arrives on the 1st/)).toBeVisible();
+  await expect(grew.getByText(/^Savings grows slow and steady/)).toBeVisible();
+  await expect(grew.getByRole('button', { name: 'Percent' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   for (const p of last)
-    await expect(page.locator('.key__item', { hasText: names[p.option] })).toContainText(
+    await expect(grew.locator('.key__item', { hasText: names[p.option] })).toContainText(
       signedPct(p.pct),
     );
 
-  await page.getByRole('button', { name: 'Dollars' }).click();
+  await grew.getByRole('button', { name: 'Dollars' }).click();
   for (const p of last)
-    await expect(page.locator('.key__item', { hasText: names[p.option] })).toContainText(
+    await expect(grew.locator('.key__item', { hasText: names[p.option] })).toContainText(
       formatCents(p.earned, { sign: true }),
     );
-  await showTable(page);
-  const first = page.locator('.gtable tbody tr').first();
+  await showTable(grew);
+  const first = grew.locator('.gtable tbody tr').first();
   for (const p of last)
     await expect(first.locator(`td[data-label="${names[p.option]}"]`)).toHaveText(
       formatCents(p.earned, { sign: true }),
     );
+  // One set of time buttons moves both cards, and the second says which time it shows.
+  await expect(page.getByRole('group', { name: 'Time range' })).toHaveCount(1);
+  for (const [range, label] of [
+    ['1M', '1 month'],
+    ['All', 'All of it'],
+  ] as const) {
+    await page.getByRole('button', { name: label }).click();
+    const r = await rows<{ option: string; pct: string; day: string }>(
+      `with g as (select * from public.growth_by_option(${ROBIN},
+             (public.graph_ranges(${ROBIN}) -> 'worth' ->> '${range}')::date, public.app_today()))
+         select option, growth_pct::text as pct, (select min(day)::text from g) as day
+           from g where day = public.app_today()`,
+    );
+    await expect(grew.locator('.graph__since')).toHaveText(
+      `Since ${formatDate(r[0].day, await year())}, the same time as the graph above.`,
+    );
+    await grew.getByRole('button', { name: 'Percent' }).click();
+    for (const p of r)
+      await expect(grew.locator('.key__item', { hasText: names[p.option] })).toContainText(
+        signedPct(p.pct),
+      );
+  }
 });
 
-test('money in vs money earned, my mix and the GIC ladder match the database', async ({ page }) => {
-  const money = await one<{ earned: string; total: string; money_in: string }>(
-    `select earned_cents::text as earned, total_cents::text as total, net_deposits_cents::text as money_in
-       from public.money_in_vs_earned(${ROBIN}) order by day desc limit 1`,
-  );
+test('my mix and the GIC ladder match the database', async ({ page }) => {
   const mix = await rows<{ option: string; name: string; mix_pct: number; value: string }>(
     `select option, name, mix_pct, value_cents::text as value from public.my_mix(${ROBIN})`,
   );
@@ -164,23 +193,7 @@ test('money in vs money earned, my mix and the GIC ladder match the database', a
   const y = await year();
 
   await signIn(page);
-  await page.goto('./kid/graphs?g=money');
-  await expect(page.getByRole('heading', { name: 'Money in vs money earned' })).toBeVisible();
-  // The amount she's earned, big, above the graph.
-  await expect(page.locator('.earned__amount')).toHaveText(
-    formatCents(money.earned, { sign: true }),
-  );
-  await expect(page.locator('.earned .graph__headline')).toHaveText(earnedNote(money.earned));
-  await expect(page.locator('.key__item', { hasText: 'Total worth' })).toContainText(
-    formatCents(money.total),
-  );
-  await expect(page.locator('.key__item', { hasText: 'Money in' })).toContainText(
-    formatCents(money.money_in),
-  );
-  // Two ? words, each beside its name.
-  await expect(page.getByRole('button', { name: 'What does "Net deposits" mean?' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'What does "Money earned" mean?' })).toBeVisible();
-
+  await page.goto('./kid/graphs');
   await openTab(page, 'Mix');
   expect(mix.reduce((s, m) => s + m.mix_pct, 0)).toBe(100);
   const items = page.locator('.key--mix .key__item');
@@ -237,7 +250,7 @@ test('stock fund detail: her buys and sells, the big market days, and $ / %', as
       page.locator('.graph__list li', { hasText: formatDate(t.d, y) }).first(),
     ).toBeVisible();
 
-  await showTable(page);
+  await showTable(card(page, 'Stock fund detail'));
   await page.getByRole('button', { name: 'Percent' }).click();
   await expect(
     page.locator('.gtable tbody tr').first().locator('td[data-label="Change"]'),
@@ -260,9 +273,80 @@ test('the tabs work from the keyboard', async ({ page }) => {
   await page.goto('./kid/graphs');
   await page.getByRole('tab', { name: 'Total worth' }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'Growth' })).toBeFocused();
-  await expect(page.getByRole('tab', { name: 'Growth' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Mix' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Mix' })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('End');
   await expect(page.getByRole('tab', { name: 'Funds' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tabpanel')).toContainText('Stock fund detail');
+});
+
+// One row of four tabs, down to a 360px phone with large text, in the app's font and a wide one.
+for (const text of TEXT)
+  test(`the four tabs stay on one row at 360px, ${text.name} text`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await signIn(page);
+    await page.goto('./kid/graphs');
+    await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix', 'GICs', 'Funds']);
+    for (const font of [
+      '',
+      `:root { --bb-font-heading: Verdana, 'DejaVu Sans', sans-serif !important; }`,
+    ]) {
+      await page.addStyleTag({
+        content: `html { font-size: ${text.scale * 100}% !important; } ${font}`,
+      });
+      const tabs = await page.getByRole('tab').evaluateAll((els) =>
+        els.map((e) => {
+          const r = e.getBoundingClientRect();
+          const t = e.firstChild!;
+          const lines = (from: number, to: number) => {
+            const range = document.createRange();
+            range.setStart(t, from);
+            range.setEnd(t, to);
+            return new Set([...range.getClientRects()].map((x) => Math.round(x.top))).size;
+          };
+          return {
+            name: t.textContent!,
+            top: Math.round(r.top),
+            left: r.left,
+            right: r.right,
+            height: r.height,
+            width: r.width,
+            lines: lines(0, t.textContent!.length),
+            split: [...t.textContent!.matchAll(/\S+/g)].some(
+              (m) => lines(m.index, m.index + m[0].length) > 1,
+            ),
+            over: e.scrollWidth > e.clientWidth,
+          };
+        }),
+      );
+      expect(new Set(tabs.map((t) => t.top)).size, 'one row').toBe(1);
+      for (const [i, t] of tabs.entries()) {
+        expect(t.split || t.over, `${t.name}: no word split or cut off`).toBe(false);
+        expect(Math.min(t.height, t.width), `${t.name}: big enough to tap`).toBeGreaterThanOrEqual(
+          44,
+        );
+        expect(t.left).toBeGreaterThanOrEqual(i ? tabs[i - 1].right : 0);
+        expect(t.right).toBeLessThanOrEqual(360);
+        if (!font) expect(t.lines, `${t.name}: on one line`).toBe(1);
+      }
+    }
+    await page.screenshot({ path: `test-results/layout/graph-tabs-${text.name}.png` });
+  });
+
+test('old links to Growth and Money in open Total worth', async ({ page }) => {
+  await signIn(page);
+  for (const g of ['growth', 'money']) {
+    await page.goto(`./kid/graphs?g=${g}`);
+    await expect(page).toHaveURL(/\/kid\/graphs$/);
+    await expect(page.getByRole('tab', { name: 'Total worth' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(card(page, 'Total worth over time')).toBeVisible();
+  }
+  // Markets moved to Funds. Its switch is off for her, so there's no card, and no gap in the page.
+  await page.goto('./kid/graphs?g=markets');
+  await expect(page.getByRole('tab', { name: 'Funds' })).toHaveAttribute('aria-selected', 'true');
+  await expect(card(page, 'Stock fund detail')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Compare the markets/ })).toHaveCount(0);
 });
