@@ -157,6 +157,18 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: Total worth's Worth / Earned switch (Dec 18)
+
+The last feature change before launch: from here, block-2 takes fixes only until Jan 9. Screens only; nothing on main or production.
+
+- **Worth | Earned:** Earned draws worth minus put in, the database's own figure (`money_in_vs_earned`), around a $0 line. Money in or out doesn't move it. From her first day (All) it starts at $0; a shorter time starts at what she'd already earned, and a sentence says so, so the graph's last point always equals "Your money earned" above it.
+- **Below what she put in:** the gap is grey stripes with its own key line, "Below what you put in", split exactly where the lines cross. The purple tint is only ever money earned.
+- "You put in" is the **?** name for the glossary's "Net deposits"; the cheer is back under "Your money earned" when she's ahead.
+- **All chart styling is in `src/charts/chartStyle.tsx`**, which needs only React and Recharts. A few strays moved there: total worth's purple, the line patterns, the savings outline, the zero line, the money in / out key and the GIC ladder's bars. A test fails if the Graphs tab gets chart colours, widths or patterns of its own. The funds' colours still come from the database and are passed in.
+
+- **Tests first:** the down-case shading, Earned starting at $0 and not moving on a deposit, the ? name and the one-file rule failed before the change.
+- **Results:** database 2,950 of 2,950 (Fable's to-do aside), Vitest 553 of 553, end-to-end 162 of 162, lint and build clean. No money logic, so no local time machine run (CI runs it).
+
 ### Block 2: one row of tabs on Graphs (Dec 18)
 
 Screens only: no migration, no database function, no money logic, so no local time machine run (CI runs it).

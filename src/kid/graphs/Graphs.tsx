@@ -28,9 +28,12 @@ import {
   ChartGrid,
   ChartHeadline,
   ChartKey,
+  ChartStyles,
   ChartTip,
   DayAxis,
   Donut,
+  EarnedLine,
+  fadeArea,
   FillFade,
   FlowMark,
   GapSwatch,
@@ -38,18 +41,21 @@ import {
   guideRoom,
   GuideSwatch,
   LatestDot,
-  LIGHT,
   LINE,
   needsOutline,
   niceTicks,
+  OUTLINE_LINE,
   Pills,
+  SERIES,
   seriesColour,
+  seriesDash,
   Swatch,
   TIP,
   TradeMark,
   useFillId,
   ValueAxis,
   WorthGap,
+  ZERO_LINE,
   type MarkKind,
 } from '../../charts/chartStyle';
 import { Explain } from '../../components/Glossary';
@@ -62,6 +68,7 @@ import {
   visibleTabs,
   WORTH_RANGES,
   axisDollars,
+  earnedDays,
   formatPrice,
   priceToCent,
   fundFrom,
@@ -239,8 +246,8 @@ function GraphCard({ graph, children }: { graph: GraphName; children: ReactNode 
         <ul className="graph__terms" aria-label={T.WORDS}>
           {T.TERMS[graph].map((term) => (
             <li key={term}>
-              {term}
-              <Explain term={term} />
+              {T.TERM_LABEL[term] ?? term}
+              <Explain term={term} label={T.TERM_LABEL[term]} />
             </li>
           ))}
         </ul>
@@ -463,8 +470,8 @@ function FlowKey() {
 
 // ---------------------------------------------------------------- 1. Total worth over time
 
-const WORTH_LINE: OptionInfo = { key: 'total', name: T.LINE_TOTAL, colour: '#5B3FD1', dash: '' };
-const PUT_IN: OptionInfo = { key: 'put_in', name: T.PUT_IN, colour: LIGHT.guide, dash: '' };
+const WORTH_LINE: OptionInfo = { key: 'total', name: T.LINE_TOTAL, colour: SERIES.total.colour };
+const PUT_IN: OptionInfo = { key: 'put_in', name: T.PUT_IN, colour: SERIES.put_in.colour };
 
 /** What it's worth next to what she put in; the gap is what her money earned (Dad, 2026-12-18). */
 function WorthGraph({ base, range }: { base: Base; range: WorthRange }) {
@@ -475,6 +482,7 @@ function WorthGraph({ base, range }: { base: Base; range: WorthRange }) {
   });
   const money = useRpc<MoneyInRow[]>('money_in_vs_earned', { p_account_id: base.accountId });
   const accent = seriesColour(WORTH_LINE.key, WORTH_LINE.colour);
+  const [line, setLine] = useState<'worth' | 'earned'>('worth');
   return (
     <>
       <Loaded q={q} empty={(d) => d.every((r) => toCents(r.total_cents) === 0n)}>
@@ -489,10 +497,18 @@ function WorthGraph({ base, range }: { base: Base; range: WorthRange }) {
                 putIn: plot(r.putIn),
                 flow: plot(r.flow),
               }));
+              const earned = earnedDays(rows);
+              const worth = line === 'worth';
               const ticks = niceTicks(
-                data.flatMap((r, i) => [r.worth, r.putIn, ...(i ? [r.worth - r.flow] : [])]),
+                worth
+                  ? data.flatMap((r, i) => [r.worth, r.putIn, ...(i ? [r.worth - r.flow] : [])])
+                  : [0, ...earned.map((r) => r.earned)],
                 100,
               );
+              // Which shades are on the graph, so the key names only those.
+              const below = data.some((r) => r.worth < r.putIn);
+              const above = !below || data.some((r) => r.worth > r.putIn);
+              const start = T.earnedStart(rows[0].earned, formatDate(rows[0].day, base.year));
               // The breakdown, for each kind of money she's had in this time.
               const parts = (
                 [
@@ -511,14 +527,39 @@ function WorthGraph({ base, range }: { base: Base; range: WorthRange }) {
                         name: T.MONEY_EARNED,
                         value: formatCents(last.earned, { sign: true }),
                         way: T.sign(toCents(last.earned)),
+                        note: toCents(last.earned) > 0n ? T.CHEER : undefined,
                       },
                     ]}
                   />
                   {toCents(last.earned) < 0n && <p className="graph__headline">{T.BEHIND_NOTE}</p>}
+                  <div className="graph__controls">
+                    <Pills
+                      label={T.LINE_GROUP}
+                      options={[
+                        { key: 'worth' as const, short: T.LINE_WORTH, long: T.LINE_WORTH },
+                        { key: 'earned' as const, short: T.LINE_EARNED, long: T.LINE_EARNED },
+                      ]}
+                      value={line}
+                      onChange={setLine}
+                    />
+                  </div>
+                  {!worth && (
+                    <p className="muted">
+                      {T.EARNED_WHAT}
+                      {start && ` ${start}`}
+                    </p>
+                  )}
                   <Figure
-                    label={`${T.HEADING.worth}: ${formatCents(last.total)} today. ${T.earnedSentence(last.earned)}`}
+                    label={
+                      worth
+                        ? `${T.HEADING.worth}: ${formatCents(last.total)} today. ${T.earnedSentence(last.earned)}`
+                        : `${T.MONEY_EARNED}: ${formatCents(last.earned, { sign: true })} today. ${T.EARNED_WHAT}`
+                    }
                   >
-                    <ComposedChart data={data} margin={CHART_MARGIN}>
+                    <ComposedChart
+                      data={data.map((r, i) => ({ ...r, earned: earned[i].earned }))}
+                      margin={CHART_MARGIN}
+                    >
                       <ChartGrid />
                       <DayAxis
                         days={data.map((r) => r.day)}
@@ -530,21 +571,36 @@ function WorthGraph({ base, range }: { base: Base; range: WorthRange }) {
                         content={({ active, label }) => {
                           const r = rows.find((x) => x.day === label);
                           if (!active || !r) return null;
+                          const total = {
+                            name: T.LINE_TOTAL,
+                            value: formatCents(r.total),
+                            o: worth ? WORTH_LINE : undefined,
+                          };
+                          const putIn = {
+                            name: T.PUT_IN,
+                            value: formatCents(r.putIn),
+                            o: worth ? PUT_IN : undefined,
+                          };
+                          const made = {
+                            name: T.MONEY_EARNED,
+                            value: formatCents(r.earned, { sign: true }),
+                            o: worth ? undefined : WORTH_LINE,
+                          };
                           return (
                             <ChartTip
                               title={formatDate(r.day, base.year)}
                               lines={[
-                                {
-                                  name: T.LINE_TOTAL,
-                                  value: formatCents(r.total),
-                                  o: WORTH_LINE,
-                                },
-                                { name: T.PUT_IN, value: formatCents(r.putIn), o: PUT_IN },
-                                {
-                                  name: T.MONEY_EARNED,
-                                  value: formatCents(r.earned, { sign: true }),
-                                },
-                                ...parts.map(([name, k]) => ({ name, value: formatCents(r[k]) })),
+                                ...(worth
+                                  ? [
+                                      total,
+                                      putIn,
+                                      made,
+                                      ...parts.map(([name, k]) => ({
+                                        name,
+                                        value: formatCents(r[k]),
+                                      })),
+                                    ]
+                                  : [made, total, putIn]),
                                 ...(toCents(r.flow) !== 0n
                                   ? [{ name: T.flowWords(r.flow), value: '' }]
                                   : []),
@@ -553,32 +609,59 @@ function WorthGraph({ base, range }: { base: Base; range: WorthRange }) {
                           );
                         }}
                       />
-                      <WorthGap
-                        days={data}
-                        colour={accent}
-                        ground={seriesColour(PUT_IN.key, PUT_IN.colour)}
-                      />
+                      {worth ? (
+                        <WorthGap
+                          days={data}
+                          colour={accent}
+                          ground={seriesColour(PUT_IN.key, PUT_IN.colour)}
+                        />
+                      ) : (
+                        <EarnedLine days={earned} colour={accent} />
+                      )}
                       <Line
-                        dataKey="worth"
+                        key={line}
+                        dataKey={line}
                         {...LINE}
                         stroke="none"
-                        dot={flowDot((p) => (p as { flow: number }).flow, chartColour('ink'))}
+                        dot={
+                          worth
+                            ? flowDot((p) => (p as { flow: number }).flow, chartColour('ink'))
+                            : flowDot(() => undefined, '', {
+                                index: rows.length - 1,
+                                colour: accent,
+                              })
+                        }
                         activeDot={{ ...ACTIVE_DOT, fill: accent }}
                       />
                     </ComposedChart>
                   </Figure>
-                  <ChartKey
-                    items={[
-                      {
-                        id: 'worth',
-                        mark: <Swatch o={WORTH_LINE} kind="line" />,
-                        name: T.LINE_TOTAL,
-                      },
-                      { id: 'in', mark: <Swatch o={PUT_IN} kind="line" />, name: T.PUT_IN },
-                      { id: 'gap', mark: <GapSwatch colour={accent} />, name: T.MONEY_EARNED },
-                    ]}
-                  />
-                  <FlowKey />
+                  {worth && (
+                    <>
+                      <ChartKey
+                        items={[
+                          {
+                            id: 'worth',
+                            mark: <Swatch o={WORTH_LINE} kind="line" />,
+                            name: T.LINE_TOTAL,
+                          },
+                          { id: 'in', mark: <Swatch o={PUT_IN} kind="line" />, name: T.PUT_IN },
+                          ...(above
+                            ? [
+                                {
+                                  id: 'gap',
+                                  mark: <GapSwatch colour={accent} />,
+                                  name: T.MONEY_EARNED,
+                                },
+                              ]
+                            : []),
+                          ...(below
+                            ? [{ id: 'below', mark: <GapSwatch />, name: T.BELOW_PUT_IN }]
+                            : []),
+                        ]}
+                      />
+                      <FlowKey />
+                    </>
+                  )}
                   <TableToggle caption={T.HEADING.worth} wide>
                     <Head
                       labels={[
@@ -664,7 +747,7 @@ function GrowthGraph({ base, range }: { base: Base; range: WorthRange }) {
                     ticks={ticks}
                     format={(v) => (unit === 'pct' ? `${v}%`.replace('-', '−') : axisDollars(v))}
                   />
-                  <ReferenceLine y={0} stroke={chartColour('guide')} />
+                  <ReferenceLine {...ZERO_LINE} />
                   <Tooltip
                     {...TIP}
                     content={({ active, label }) => {
@@ -690,17 +773,7 @@ function GrowthGraph({ base, range }: { base: Base; range: WorthRange }) {
                   {shown
                     .filter((o) => needsOutline(o.key))
                     .map((o) => (
-                      <Line
-                        key="savings-outline"
-                        dataKey={pick(o)}
-                        {...LINE}
-                        stroke={chartColour('outline')}
-                        strokeWidth={4}
-                        dot={false}
-                        activeDot={false}
-                        legendType="none"
-                        tooltipType="none"
-                      />
+                      <Line key="savings-outline" dataKey={pick(o)} {...OUTLINE_LINE} />
                     ))}
                   {shown.map((o) => (
                     <Line
@@ -709,7 +782,7 @@ function GrowthGraph({ base, range }: { base: Base; range: WorthRange }) {
                       name={o.name}
                       {...LINE}
                       stroke={seriesColour(o.key, o.colour)}
-                      strokeDasharray={o.dash || undefined}
+                      strokeDasharray={seriesDash(o.key) || undefined}
                       dot={flowDot(
                         (r) => (r as (typeof rows)[number]).points[o.key]?.flow_cents,
                         seriesColour(o.key, o.colour),
@@ -811,6 +884,7 @@ function LadderGraph({ base }: { base: Base }) {
     <Loaded q={q} empty={() => false}>
       {(d) => (
         <>
+          <ChartStyles />
           <ol className="ladder" aria-label={T.HEADING.gics}>
             {d.map((g) => (
               <li key={g.gic_id} className="ladder__row">
@@ -1003,7 +1077,7 @@ function FundGraph({ base, onReady }: { base: Base; onReady: (ready: boolean) =>
                         unit === 'pct' ? `${v}%`.replace('-', '−') : `$${cents ? v.toFixed(2) : v}`
                       }
                     />
-                    {unit === 'pct' && <ReferenceLine y={0} stroke={chartColour('guide')} />}
+                    {unit === 'pct' && <ReferenceLine {...ZERO_LINE} />}
                     <Tooltip
                       {...TIP}
                       content={({ active, label }) => {
@@ -1023,16 +1097,7 @@ function FundGraph({ base, onReady }: { base: Base; onReady: (ready: boolean) =>
                         );
                       }}
                     />
-                    <Area
-                      dataKey={value}
-                      type="linear"
-                      baseValue={floor}
-                      stroke="none"
-                      fill={`url(#${fill})`}
-                      fillOpacity={1}
-                      activeDot={false}
-                      isAnimationActive={false}
-                    />
+                    <Area dataKey={value} baseValue={floor} {...fadeArea(fill)} />
                     {line !== null && paidWords !== null && (
                       <GuideLine
                         value={line}
@@ -1225,7 +1290,7 @@ function MarketsGraph({ base, onReady }: { base: Base; onReady: (ready: boolean)
                     format={(x) => formatDate(x, base.year)}
                   />
                   <ValueAxis ticks={ticks} format={(v) => `${v}%`.replace('-', '−')} />
-                  <ReferenceLine y={0} stroke={chartColour('guide')} />
+                  <ReferenceLine {...ZERO_LINE} />
                   <Tooltip
                     {...TIP}
                     content={({ active, label }) => {
@@ -1239,7 +1304,7 @@ function MarketsGraph({ base, onReady }: { base: Base; onReady: (ready: boolean)
                             .map((f) => ({
                               name: f.name,
                               value: pct(r[f.fund] as number),
-                              o: { key: f.fund, colour: f.colour },
+                              o: { key: f.fund, colour: f.colour, dash: '' },
                             }))}
                         />
                       );
@@ -1262,18 +1327,14 @@ function MarketsGraph({ base, onReady }: { base: Base; onReady: (ready: boolean)
                   ))}
                 </LineChart>
               </Figure>
-              <ul className="graph__legend">
-                {d.funds.map((f) => (
-                  <li key={f.fund}>
-                    <span
-                      className="dot"
-                      style={{ background: seriesColour(f.fund, f.colour) }}
-                      aria-hidden="true"
-                    />
-                    {f.name}: {pct(f.last_pct)}
-                  </li>
-                ))}
-              </ul>
+              <ChartKey
+                items={d.funds.map((f) => ({
+                  id: f.fund,
+                  mark: <Swatch o={{ key: f.fund, colour: f.colour }} kind="fill" />,
+                  name: f.name,
+                  value: pct(f.last_pct),
+                }))}
+              />
             </>
           );
         }}

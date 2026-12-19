@@ -148,9 +148,9 @@ test('Compare the markets: three lines from the same start', async ({ page }) =>
     'Compare the markets 🌎',
   ]);
   await expect(page.getByRole('heading', { name: 'Compare the markets 🌎' })).toBeInViewport();
-  await expect(page.locator('.graph__legend li')).toHaveCount(3);
+  await expect(page.locator('.graphs__markets .ch-key__item')).toHaveCount(3);
   await page.getByRole('button', { name: '1M' }).click();
-  await expect(page.locator('.graph__legend li')).toHaveCount(3);
+  await expect(page.locator('.graphs__markets .ch-key__item')).toHaveCount(3);
 });
 
 test("statements: a ready month adds up and ends at the graph's figure", async ({ page }) => {

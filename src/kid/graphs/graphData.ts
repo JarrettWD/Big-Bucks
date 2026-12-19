@@ -46,30 +46,19 @@ export interface OptionInfo {
   key: string;
   name: string;
   colour: string;
-  /** A line pattern, so lines differ by more than colour ('' is solid). */
-  dash: string;
 }
-
-const DASHES: Record<string, string> = {
-  savings: '',
-  gic: '9 5',
-  dow: '',
-  nasdaq100: '',
-  tsx: '12 5',
-};
 
 /** Savings and GICs first, then the funds in their usual order. */
 export function optionList(funds: FundInfo[]): OptionInfo[] {
   return [
-    { key: 'savings', name: 'Savings', colour: OPTION.savings, dash: DASHES.savings },
-    { key: 'gic', name: 'GICs', colour: OPTION.gic, dash: DASHES.gic },
+    { key: 'savings', name: 'Savings', colour: OPTION.savings },
+    { key: 'gic', name: 'GICs', colour: OPTION.gic },
     ...[...funds]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((f) => ({
         key: f.id,
         name: fundLabel(f.id, f.name),
         colour: f.colour,
-        dash: DASHES[f.id] ?? '',
       })),
   ];
 }
@@ -147,6 +136,11 @@ export function worthRows(
     out.some((r) => r.values[o.key] !== undefined && toCents(r.values[o.key]) !== 0n),
   );
   return { rows: out, shown };
+}
+
+/** What her money earned each day, for the Earned line: the database's figure, never money in or out. */
+export function earnedDays(rows: WorthRow[]): { day: string; earned: number }[] {
+  return rows.map((r) => ({ day: r.day, earned: plot(r.earned) }));
 }
 
 // ---- Growth by option (growth_by_option) ---------------------------------------------------

@@ -3,6 +3,7 @@ import { daysBetween } from '../../lib/format';
 import {
   axisDollars,
   bigMove,
+  earnedDays,
   formatPrice,
   priceToCent,
   fundFrom,
@@ -24,6 +25,7 @@ import {
   BEHIND_NOTE,
   since,
   earnedSentence,
+  earnedStart,
   flowWords,
   fundChange,
   fundFigures,
@@ -64,9 +66,8 @@ const FUNDS = [
 const OPTIONS = optionList(FUNDS);
 
 describe('options and ranges', () => {
-  it('lists savings, GICs, then the funds in their usual order, each with a pattern', () => {
+  it('lists savings, GICs, then the funds in their usual order', () => {
     expect(OPTIONS.map((o) => o.key)).toEqual(['savings', 'gic', 'dow', 'nasdaq100', 'tsx']);
-    expect(OPTIONS.find((o) => o.key === 'gic')!.dash).not.toBe('');
   });
   it('takes each range start from the database', () => {
     expect(worthFrom(RANGES, '1M')).toBe('2026-10-06');
@@ -78,6 +79,53 @@ describe('options and ranges', () => {
     expect(fundRanges(RANGES, 'dow')).toEqual(['1M', '3M', '6M', 'first']);
     expect(fundRanges(RANGES, 'tsx')).toEqual(['1M', '3M', '6M']);
     expect(fundFrom(RANGES, 'tsx', 'first')).toBeNull();
+  });
+});
+
+describe('Earned', () => {
+  const bal = (balance_date: string, total_cents: number, net_flow_cents: number) => ({
+    balance_date,
+    savings_cents: total_cents,
+    gic_cents: 0,
+    stock_cents: 0,
+    total_cents,
+    net_flow_cents,
+    fund_values: null,
+  });
+  const m = (day: string, net_deposits_cents: number, total_cents: number) => ({
+    day,
+    net_deposits_cents,
+    total_cents,
+    earned_cents: total_cents - net_deposits_cents,
+  });
+  it('starts at $0 with her first deposit, and a deposit or withdrawal doesn’t move it', () => {
+    const { rows } = worthRows(
+      [
+        bal('2026-10-01', 10000, 10000),
+        bal('2026-10-02', 10150, 0),
+        bal('2026-10-03', 15150, 5000),
+        bal('2026-10-04', 13150, -2000),
+        bal('2026-10-05', 12900, 0),
+      ],
+      [
+        m('2026-10-01', 10000, 10000),
+        m('2026-10-02', 10000, 10150),
+        m('2026-10-03', 15000, 15150),
+        m('2026-10-04', 13000, 13150),
+        m('2026-10-05', 13000, 12900),
+      ],
+      OPTIONS,
+    );
+    expect(earnedDays(rows).map((r) => r.earned)).toEqual([0, 150, 150, 150, -100]);
+  });
+  it('says where the line starts when the time shown begins after $0', () => {
+    expect(earnedStart(1234, 'Sep 18')).toBe(
+      'It starts at +$12.34 because that’s what your money had already earned by Sep 18. Pick All to see it from $0.',
+    );
+    expect(earnedStart(-250, 'Sep 18')).toBe(
+      'It starts at −$2.50 because your total worth was less than you put in on Sep 18. Pick All to see it from $0.',
+    );
+    expect(earnedStart(0, 'Sep 18')).toBe('');
   });
 });
 

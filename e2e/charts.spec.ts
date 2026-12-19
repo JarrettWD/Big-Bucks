@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { LocalDb } from '../scripts/timemachine/db.ts';
 import { formatCents } from '../src/lib/money.ts';
 import { formatPrice, priceToCent, signedPct } from '../src/kid/graphs/graphData.ts';
-import { kid, kidSignIn } from './helpers';
+import { downMonth, kid, kidSignIn } from './helpers';
 import { check, SIZES, TEXT } from './layoutCheck';
 
 const ROBIN = `(select account_id from public.profiles where username = 'demo_robin')`;
@@ -129,6 +129,20 @@ for (const size of SIZES)
       await look('worth-1m');
       await page.getByRole('button', { name: 'Show as a table' }).first().click();
       await look('worth-table');
+      for (const range of ['1 month', '3 months', 'All of it']) {
+        await page.goto('./kid/graphs?g=worth');
+        await page.getByRole('button', { name: range }).click();
+        await page.getByRole('button', { name: 'Earned', exact: true }).click();
+        await expect(page.locator('.ch-earned__line')).toHaveCount(1);
+        await look(`earned-${range}`.replace(/ /g, '-'));
+      }
+      await downMonth(page);
+      await page.goto('./kid/graphs?g=worth');
+      await expect(page.locator('.ch-gap-below')).toHaveCount(1);
+      await look('worth-down');
+      await page.getByRole('button', { name: 'Earned', exact: true }).click();
+      await look('earned-down');
+      await page.unrouteAll({ behavior: 'wait' });
       await page.goto('./kid/graphs?g=funds');
       for (const fund of ['Dow Jones', 'Nasdaq-100', 'TSX']) {
         await page.locator('.ch-pill', { hasText: fund }).click();

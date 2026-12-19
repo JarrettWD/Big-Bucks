@@ -46,6 +46,9 @@ export const TERMS: Record<GraphName, string[]> = {
   markets: ['Stock fund', 'Diversification'],
 };
 
+/** Where a graph calls a glossary term by another name (Dad, 2026-12-18). */
+export const TERM_LABEL: Record<string, string> = { 'Net deposits': 'You put in' };
+
 /** A short lesson under each graph. */
 export const LESSON: Partial<Record<GraphName, string>> = {
   growth:
@@ -97,6 +100,27 @@ export const WORTH_NOW = 'Worth now';
 export const PUT_IN = 'You put in';
 export const MONEY_EARNED = 'Your money earned';
 export const FUNDS = 'Funds';
+/** The switch on Total worth (Dad, 2026-12-18). */
+export const LINE_GROUP = 'Which line?';
+export const LINE_WORTH = 'Worth';
+export const LINE_EARNED = 'Earned';
+/** The key's name for the grey stripes, only when there are some. */
+export const BELOW_PUT_IN = 'Below what you put in';
+/** Under the figure, only when she's ahead. */
+export const CHEER = 'That’s what your money has made for you. 🎉';
+/** Above the Earned line. */
+export const EARNED_WHAT =
+  'Only what your money earned. Putting money in or taking it out doesn’t move this line.';
+/** When the time shown begins after her money had already moved off $0. */
+export function earnedStart(earned: Cents, day: string): string {
+  const c = toCents(earned);
+  if (c === 0n) return '';
+  const why =
+    c > 0n
+      ? `that’s what your money had already earned by ${day}`
+      : `your total worth was less than you put in on ${day}`;
+  return `It starts at ${formatCents(earned, { sign: true })} because ${why}. Pick All to see it from $0.`;
+}
 
 // ---- Growth ----
 

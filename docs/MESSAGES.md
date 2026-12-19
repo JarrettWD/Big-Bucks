@@ -585,9 +585,14 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
 Redrawn for Dad, 2026-12-18: her total worth next to what she's put in (it was five stacked layers).
 
 - Your total worth, next to the money you've put in (minus what you've taken out). The gap between them is what your money earned.
-- **Words to know:** Total worth · Net deposits · Money earned
+- **Words to know:** Total worth · You put in · Money earned. "You put in" opens the glossary's "Net deposits" under the name this screen uses (Dad, 2026-12-18); Settings → ? explanations still lists it as Net deposits.
 - **Above the chart:** **Worth now** {amount} · **You put in** {amount} · **Your money earned** {amount, signed} (green when up; calm purple when down, never red). When it's down: Right now your total worth is less than you put in. Funds go up and down, so that can change.
-- The key: **Total worth** (purple line) · **You put in** (grey line) · **Your money earned** (the shaded gap).
+- **When she's ahead**, under "Your money earned": That's what your money has made for you. 🎉
+- **The switch:** **Worth** · **Earned** (screen readers hear the group as "Which line?"). Worth is the graph as it opens.
+- **On Earned** (what her money earned, worth minus put in, around a $0 line; the same purple above and below it, never red): Only what your money earned. Putting money in or taking it out doesn't move this line.
+  - **When the time shown doesn't begin at $0:** It starts at {amount, signed} because that's what your money had already earned by {date}. Pick All to see it from $0. / It starts at {amount, signed} because your total worth was less than you put in on {date}. Pick All to see it from $0.
+  - **Tooltip:** Your money earned · Total worth · You put in, and on a day money moved, the same line as on Worth.
+- The key: **Total worth** (purple line) · **You put in** (grey line) · **Your money earned** (the tinted gap) · **Below what you put in** (grey stripes, only when her total worth was below what she put in at some point in the time shown).
 - **Money in** (a filled dot) · **Money out** (a hollow dot) · A dot marks a day you put money in or took it out, so new money isn't mistaken for growth.
 - **Tooltip:** Total worth · You put in · Your money earned · Savings · GICs · Funds (each kind she's had in the time shown), and on a day money moved: You put in {amount} that day / You took out {amount} that day.
 - **Table:** Day · Total · You put in · Earned · each option · Money in or out

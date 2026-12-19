@@ -51,14 +51,16 @@ export interface ExplainCards {
 
 /** A small "?" that explains a glossary term. Renders nothing if the term isn't in the glossary.
  * `live` adds lines worked out for her by the database (her own rate and figures), after the
- * glossary's words (Dad, 2026-10-26). `cards` adds a link to a few cards, one at a time. */
+ * glossary's words (Dad, 2026-10-26). `label` is the name this screen uses for the term. `cards` adds a link to a few cards, one at a time. */
 export function Explain({
   term,
+  label,
   light = false,
   live = [],
   cards,
 }: {
   term: string;
+  label?: string;
   light?: boolean;
   live?: string[];
   cards?: ExplainCards;
@@ -99,12 +101,13 @@ export function Explain({
   }, [card]);
 
   if (!entry) return null;
+  const name = label ?? entry.term;
   return (
     <>
       <button
         type="button"
         className={light ? 'explain explain--light' : 'explain'}
-        aria-label={`What does "${entry.term}" mean?`}
+        aria-label={`What does "${name}" mean?`}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
@@ -143,7 +146,7 @@ export function Explain({
               </>
             ) : (
               <>
-                <h2 id={`${id}-t`}>{entry.term}</h2>
+                <h2 id={`${id}-t`}>{name}</h2>
                 <p>{entry.text}</p>
                 {live.map((line) => (
                   <p key={line} className="explain__live">

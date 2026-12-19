@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { totp } from '../scripts/local/totp.ts';
 
 export interface Logins {
@@ -103,4 +103,45 @@ export async function freshCode(secret: string): Promise<string> {
   const left = 30 - Math.floor((Date.now() / 1000) % 30);
   if (left < 5) await new Promise((r) => setTimeout(r, left * 1000 + 500));
   return totp(secret);
+}
+
+/** Shows the page a month that ends with her total worth $25 below what she put in. Only what the
+ * browser receives changes, never the database. The fall, a little bumpy, takes 25 days. */
+export async function downMonth(page: Page) {
+  type Row = Record<string, string | number>;
+  /** How far down each day is, from the real figures. */
+  const falls = async (route: Route) => {
+    const req = route.request();
+    const headers = await req.allHeaders();
+    delete headers['content-length'];
+    const answer = await page.request.post(
+      req.url().replace(/rpc\/\w+/, 'rpc/money_in_vs_earned'),
+      { headers, data: { p_account_id: req.postDataJSON().p_account_id } },
+    );
+    const all = (await answer.json()) as Row[];
+    const worst = Number(all[all.length - 1].earned_cents) + 2500;
+    const down = new Map(
+      [...all].reverse().map((r, i) => {
+        const fall = i < 25 ? Math.round((worst * (25 - i)) / 25 + 400 * Math.sin(i)) : 0;
+        return [String(r.day), fall];
+      }),
+    );
+    return (day: string | number) => down.get(String(day)) ?? 0;
+  };
+  const change = (fn: string, less: (r: Row, fall: (day: string | number) => number) => Row) =>
+    page.route(`**/rest/v1/rpc/${fn}`, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const fall = await falls(route);
+      const response = await route.fetch();
+      const rows = (await response.json()) as Row[];
+      await route.fulfill({ response, json: rows.map((r) => ({ ...r, ...less(r, fall) })) });
+    });
+  await change('money_in_vs_earned', (r, fall) => ({
+    total_cents: Number(r.total_cents) - fall(r.day),
+    earned_cents: Number(r.earned_cents) - fall(r.day),
+  }));
+  await change('daily_balances', (r, fall) => ({
+    total_cents: Number(r.total_cents) - fall(r.balance_date),
+    stock_cents: Number(r.stock_cents) - fall(r.balance_date),
+  }));
 }

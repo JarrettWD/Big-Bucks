@@ -89,3 +89,17 @@ describe('"Why save? Why invest?" cards', () => {
     expect(screen.queryByRole('button', { name: 'Why save? Why invest? →' })).toBeNull();
   });
 });
+
+it('a ? can go by the name the screen uses, with the same explanation', async () => {
+  rows = [{ term: 'Net deposits', kid_text: 'All the money you’ve put in.' }];
+  render(
+    <GlossaryProvider>
+      <Explain term="Net deposits" label="You put in" />
+    </GlossaryProvider>,
+  );
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'What does "You put in" mean?' }));
+  expect(screen.getByRole('heading', { name: 'You put in' })).toBeTruthy();
+  expect(screen.getByText('All the money you’ve put in.')).toBeTruthy();
+  expect(screen.queryByText('Net deposits')).toBeNull();
+});

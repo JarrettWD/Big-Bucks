@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { contrast, INK, MOVE, OPTION } from '../lib/colours';
+import { BRAND, contrast, INK, MOVE, OPTION } from '../lib/colours';
 import {
   ChartHeadline,
   crosses,
@@ -9,10 +9,12 @@ import {
   DARK_SERIES,
   dayTicks,
   gapPoints,
+  gapSides,
   LIGHT,
   needsOutline,
   niceTicks,
   placeLabel,
+  SERIES,
   seriesColour,
 } from './chartStyle';
 
@@ -32,6 +34,25 @@ describe('the style file stands alone', () => {
     expect(LIGHT.soft).toBe(INK.inkSoft.toLowerCase());
     expect(LIGHT.up).toBe(MOVE.up.toLowerCase());
     expect(LIGHT.down).toBe(MOVE.down.toLowerCase());
+  });
+});
+
+describe('every chart style is in that file', () => {
+  it('the Graphs tab has no chart colours, line widths or patterns of its own', () => {
+    for (const f of ['Graphs.tsx', 'graphData.ts', 'graphText.ts']) {
+      const file = readFileSync(`src/kid/graphs/${f}`, 'utf8');
+      expect(
+        file.match(/#[0-9a-f]{6}\b|strokeWidth=|strokeDasharray="|fillOpacity/gi),
+        f,
+      ).toBeNull();
+    }
+    const css = readFileSync('src/kid/graphs/Graphs.css', 'utf8');
+    expect(css).not.toMatch(/\.(ladder|flowkey|ch-)/);
+  });
+  it('its series colours are the app’s own', () => {
+    for (const [key, colour] of Object.entries(OPTION))
+      expect(SERIES[key].colour, key).toBe(colour.toLowerCase());
+    expect(SERIES.total.colour).toBe(BRAND.purple.toLowerCase());
   });
 });
 
@@ -56,8 +77,15 @@ describe('colours', () => {
       for (const k of ['ink', 'soft', 'up', 'down'] as const)
         expect(contrast(t[k], t.card), k).toBeGreaterThanOrEqual(4.5);
       expect(contrast(t.guide, t.card)).toBeGreaterThanOrEqual(3);
+      expect(contrast(t.below, t.card)).toBeGreaterThanOrEqual(3);
       expect(contrast(t.tipInk, t.tip)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(t.soft, t.pill)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it('the "below what you put in" shade is a plain grey, not the purple of money earned', () => {
+    for (const hex of [LIGHT.below, DARK.below]) {
+      const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThanOrEqual(12);
     }
   });
   it('a fall is never red', () => {
@@ -201,5 +229,48 @@ describe('worth vs. what was put in', () => {
       [4, 800],
       [4, 700],
     ]);
+  });
+
+  const day = (d: string, worth: number, putIn: number, flow = 0) => ({
+    day: d,
+    worth,
+    putIn,
+    flow,
+  });
+  const area = (p: [number, number][]) =>
+    Math.abs(
+      p.reduce((sum, [ax, ay], i) => {
+        const [bx, by] = p[(i + 1) % p.length];
+        return sum + ax * by - bx * ay;
+      }, 0) / 2,
+    );
+  it('always ahead: all of the gap is earned, none is below', () => {
+    const { above, below } = gapSides([day('0', 100, 100, 100), day('10', 120, 100)], x, y);
+    expect(area(above)).toBe(100); // half of 10 × 20
+    expect(below).toEqual([]);
+  });
+  it('a down month: the part below what went in is its own shape, from where the lines cross', () => {
+    // 10 up, then 10 down (crossing halfway), then back to even.
+    const { above, below } = gapSides(
+      [day('0', 110, 100), day('10', 90, 100), day('20', 100, 100)],
+      x,
+      y,
+    );
+    expect(area(above)).toBe(25); // 0 to 5
+    expect(area(below)).toBe(75); // 5 to 20
+    expect(Math.min(...below.map(([, v]) => v))).toBe(90);
+    expect(Math.max(...below.map(([, v]) => v))).toBe(100);
+    expect(Math.min(...above.map(([, v]) => v))).toBe(100); // the earned fill never goes below
+    expect(below.filter(([px]) => px === 5).length).toBeGreaterThan(0);
+  });
+  it('money in while she’s behind never fills either shape', () => {
+    // 20 behind the whole time; 300 goes in on day 10. Only the 20 is shaded.
+    const { above, below } = gapSides(
+      [day('0', 480, 500), day('10', 780, 800, 300), day('20', 780, 800)],
+      x,
+      y,
+    );
+    expect(above).toEqual([]);
+    expect(area(below)).toBe(400);
   });
 });

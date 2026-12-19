@@ -7,7 +7,7 @@ import { formatDate } from '../src/lib/format.ts';
 import { formatCents } from '../src/lib/money.ts';
 import { signedPct } from '../src/kid/graphs/graphData.ts';
 import { optionName } from '../src/kid/fundNames.ts';
-import { kid, kidSignIn } from './helpers';
+import { downMonth, kid, kidSignIn } from './helpers';
 import { TEXT } from './layoutCheck';
 
 const ROBIN = `(select account_id from public.profiles where username = 'demo_robin')`;
@@ -58,7 +58,7 @@ test('total worth over time: the last point is Home’s total, with ranges and a
        from public.money_in_vs_earned(${ROBIN}) order by day desc limit 1`,
   );
   expect(BigInt(m.earned), 'earned is worth minus put in').toBe(BigInt(total) - BigInt(m.put_in));
-  await expect(page.locator('.ch-figures dd')).toHaveText([
+  await expect(page.locator('.ch-figures__value')).toHaveText([
     formatCents(total),
     formatCents(m.put_in),
     formatCents(m.earned, { sign: true }),
@@ -110,6 +110,133 @@ test('total worth over time: the last point is Home’s total, with ranges and a
       );
     }
   }
+});
+
+const worthTab = async (page: Page) => {
+  await page.goto('./kid/graphs');
+  await expect(
+    card(page, 'Total worth over time').locator('.ch-gap, .ch-gap-below').first(),
+  ).toBeVisible();
+};
+
+test('Worth | Earned: Earned starts at $0, a deposit doesn’t move it, and the figures stay put', async ({
+  page,
+}) => {
+  const days = await rows<{ day: string; earned: string; flow: string }>(
+    `select b.balance_date::text as day, m.earned_cents::text as earned, b.net_flow_cents::text as flow
+       from public.daily_balances(${ROBIN}, (public.graph_ranges(${ROBIN}) -> 'worth' ->> 'All')::date,
+              public.app_today()) b
+       join public.money_in_vs_earned(${ROBIN}) m on m.day = b.balance_date order by 1`,
+  );
+  expect(days[0].earned, 'her first day').toBe('0');
+  await signIn(page);
+  await worthTab(page);
+  const worth = card(page, 'Total worth over time');
+  const figures = await worth.locator('.ch-figures').textContent();
+  await page.getByRole('button', { name: 'All of it' }).click();
+  await expect(worth.getByRole('button', { name: 'Worth', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await worth.getByRole('button', { name: 'Earned', exact: true }).click();
+  await expect(worth.locator('.ch-gap')).toHaveCount(0);
+  await expect(worth.getByText(/^Only what your money earned\./)).toBeVisible();
+  expect(await worth.locator('.ch-figures').textContent()).toBe(figures);
+
+  // The drawn line, point by point: the database's earned, measured from the zero line.
+  const drawn = await worth
+    .locator('svg.recharts-surface')
+    .first()
+    .evaluate((svg) => ({
+      zero: Number(svg.querySelector('.ch-zero')!.getAttribute('y1')),
+      ys: svg
+        .querySelector('.ch-earned__line')!
+        .getAttribute('d')!
+        .slice(1)
+        .split('L')
+        .map((p) => Number(p.split(',')[1])),
+    }));
+  expect(drawn.ys).toHaveLength(days.length);
+  expect(drawn.ys[0], 'starts on the zero line').toBeCloseTo(drawn.zero, 3);
+  const top = days.reduce(
+    (a, d, i) => (Math.abs(Number(d.earned)) > Math.abs(Number(days[a].earned)) ? i : a),
+    0,
+  );
+  const perCent = (drawn.zero - drawn.ys[top]) / Number(days[top].earned);
+  expect(perCent).toBeGreaterThan(0);
+  for (const [i, d] of days.entries())
+    expect(drawn.ys[i], d.day).toBeCloseTo(drawn.zero - Number(d.earned) * perCent, 2);
+  expect(
+    days.slice(1).some((d) => Number(d.flow) !== 0),
+    'money moved later on',
+  ).toBe(true);
+
+  // A shorter time starts wherever she already was, and says so.
+  await page.getByRole('button', { name: '1 month' }).click();
+  const { day, earned } = await one<{ day: string; earned: string }>(
+    `select day::text as day, earned_cents::text as earned from public.money_in_vs_earned(${ROBIN})
+      where day = (public.graph_ranges(${ROBIN}) -> 'worth' ->> '1M')::date`,
+  );
+  expect(BigInt(earned), 'the demo is ahead a month ago').toBeGreaterThan(0n);
+  await expect(
+    worth.getByText(
+      `It starts at ${formatCents(earned, { sign: true })} because that’s what your money had already earned by ${formatDate(day, await year())}. Pick All to see it from $0.`,
+    ),
+  ).toBeVisible();
+  await expect(worth.getByRole('button', { name: 'Earned', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await worth.getByRole('button', { name: 'Worth', exact: true }).click();
+  await expect(worth.locator('.ch-gap')).toHaveCount(1);
+});
+
+test('ahead: the cheer sits under what her money earned; "You put in" is the ? word', async ({
+  page,
+}) => {
+  await signIn(page);
+  await worthTab(page);
+  const worth = card(page, 'Total worth over time');
+  await expect(worth.locator('.ch-figures > div').last()).toContainText(
+    'That’s what your money has made for you. 🎉',
+  );
+  await expect(worth.getByText('Below what you put in')).toHaveCount(0);
+  await expect(worth.getByText('Net deposits')).toHaveCount(0);
+  await worth.getByRole('button', { name: 'What does "You put in" mean?' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('You put in');
+});
+
+test('a down month: grey below what she put in, named in the key, and no cheer', async ({
+  page,
+}) => {
+  await signIn(page);
+  await downMonth(page);
+  await worthTab(page);
+  const worth = card(page, 'Total worth over time');
+  const below = worth.locator('.ch-gap-below');
+  await expect(below).toHaveCount(1);
+  await expect(worth.locator('.ch-key')).toContainText('Below what you put in');
+  await expect(worth.locator('.ch-key')).toContainText('Your money earned');
+  const fills = await worth
+    .locator('svg.recharts-surface')
+    .first()
+    .evaluate((svg) => [
+      svg.querySelector('.ch-gap')!.getAttribute('fill'),
+      svg.querySelector('.ch-gap-below')!.getAttribute('fill'),
+    ]);
+  expect(fills[1]).toMatch(/^url\(#/); // hatched
+  expect(fills[0]).not.toBe(fills[1]);
+  await expect(worth.getByText(/That’s what your money has made/)).toHaveCount(0);
+  await expect(worth.getByText(/^Right now your total worth is less than/)).toBeVisible();
+  // Earned: under the zero line, in the same purple.
+  await worth.getByRole('button', { name: 'Earned', exact: true }).click();
+  const line = worth.locator('.ch-earned__line');
+  await expect(line).toHaveCSS('stroke', 'rgb(91, 63, 209)');
+  const under = await line.evaluate((p) => {
+    const zero = Number(p.closest('svg')!.querySelector('.ch-zero')!.getAttribute('y1'));
+    return Number(p.getAttribute('d')!.split(',').pop()) > zero;
+  });
+  expect(under, 'the latest day is under the zero line').toBe(true);
 });
 
 test('how each option grew: time-weighted %, the $ / % switch, and the shared time buttons', async ({

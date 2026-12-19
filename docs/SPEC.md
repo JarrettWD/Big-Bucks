@@ -203,7 +203,7 @@ The Graphs tab shows how each option has grown and teaches risk against reward. 
 
 | Graph | Type | What it teaches | Time ranges |
 |---|---|---|---|
-| Total worth over time | Her total worth (line) next to what she's put in, deposits minus withdrawals (grey step line), with the gap shaded (Dad, 2026-12-18; it was a stacked area, one colour per option) | The gap is what her money earned | 1M, 3M, 1Y, All |
+| Total worth over time | Her total worth (line) next to what she's put in, deposits minus withdrawals (grey step line), with the gap shaded (Dad, 2026-12-18; it was a stacked area, one colour per option). Grey stripes where it's below what she put in. A Worth / Earned switch shows just what her money earned, around a $0 line, which money in or out never moves | The gap is what her money earned | 1M, 3M, 1Y, All |
 | Growth by option | One line per option (savings, GICs, each stock fund), % gain since first deposit | Risk vs reward side by side: smooth savings, stepped GICs, bumpy stocks | 1M, 3M, 1Y, All |
 | Money in vs money earned | Part of Total worth over time since 2026-12-18 (it was two lines: total deposited vs current value) | The gap between them is what investing earned | All |
 | My mix today | Donut: % in savings, GICs, Dow, Nasdaq-100, TSX | Diversification | Now |

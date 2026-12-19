@@ -4,7 +4,8 @@
 // figure and word is passed in. (Dad, 2026-12-18; docs/PROGRESS.md.)
 //
 // To use it: wrap a Recharts chart in <ChartFigure>, use <ChartGrid>, <DayAxis> and <ValueAxis>,
-// spread LINE on each <Line>, and colour a series with seriesColour(key, its colour).
+// spread LINE on each <Line>, and colour a series with seriesColour(key, its colour). SERIES has
+// Big Bucks' own colours and line patterns.
 //
 // Dark mode: nothing switches it on yet. Setting data-theme="dark" on <html> gives every chart the
 // DARK colours below; each series keeps its own hue.
@@ -45,6 +46,7 @@ export const LIGHT = {
   soft: '#5a5277',
   grid: '#ece9f5',
   guide: '#7a7395', // the crosshair and the "You paid" line: never a series colour
+  below: '#73737a', // the hatched gap below what was put in: a plain grey, never "earned"
   outline: '#5a5277', // round savings gold, which is too light on its own
   up: '#15693d',
   down: '#6a4c9c', // calm, never red
@@ -59,6 +61,7 @@ export const DARK: Record<keyof typeof LIGHT, string> = {
   soft: '#b5adcf',
   grid: '#322a52',
   guide: '#9a92b8',
+  below: '#a6a6ae',
   outline: '#b5adcf',
   up: '#4fc98a',
   down: '#bda6ee',
@@ -66,6 +69,17 @@ export const DARK: Record<keyof typeof LIGHT, string> = {
   pillOn: '#4a3f73',
   tip: '#f3f0ff',
   tipInk: '#1f1640',
+};
+/** Each series' colour on light, and its line pattern, so lines differ by more than colour. A
+ * project whose colours live somewhere else (Big Bucks' funds table) passes those in instead. */
+export const SERIES: Record<string, { colour: string; dash: string }> = {
+  savings: { colour: '#e0a400', dash: '' },
+  gic: { colour: '#a82250', dash: '9 5' },
+  dow: { colour: '#146de4', dash: '' },
+  nasdaq100: { colour: '#f06008', dash: '' },
+  tsx: { colour: '#074945', dash: '12 5' },
+  total: { colour: '#5b3fd1', dash: '' }, // total worth, and what the money earned
+  put_in: { colour: LIGHT.guide, dash: '' },
 };
 /** Each series on a dark background: the same hue, lighter. On light it keeps the colour it's given. */
 export const DARK_SERIES: Record<string, string> = {
@@ -83,7 +97,10 @@ export const SPARE_SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#6a4ce
 export const SPARE_SERIES_DARK = ['#338ced', '#e76624', '#00a888', '#d28e05', '#9887ef'];
 
 /** A thing's colour, fixed by what it is: never by its place, the range or what else is shown. */
-export const seriesColour = (key: string, colour: string) => `var(--ch-s-${key}, ${colour})`;
+export const seriesColour = (key: string, colour: string = SERIES[key]?.colour) =>
+  `var(--ch-s-${key}, ${colour})`;
+/** A thing's line pattern ('' is solid). */
+export const seriesDash = (key: string) => SERIES[key]?.dash ?? '';
 /** One of the chart's own colours. */
 export const chartColour = (name: keyof typeof LIGHT) => `var(--ch-${name})`;
 /** Too light to stand on white alone, so it always wears a thin outline. */
@@ -101,6 +118,18 @@ export const LINE = {
   strokeLinejoin: 'round',
   isAnimationActive: false,
 } as const;
+/** The wider line drawn under one that needsOutline(). */
+export const OUTLINE_LINE = {
+  ...LINE,
+  stroke: chartColour('outline'),
+  strokeWidth: 4,
+  dot: false,
+  activeDot: false,
+  legendType: 'none',
+  tooltipType: 'none',
+} as const;
+/** For <ReferenceLine>: the zero line. */
+export const ZERO_LINE = { y: 0, stroke: chartColour('guide') };
 export const ACTIVE_DOT = { r: 4.5, stroke: chartColour('card'), strokeWidth: 2 };
 /** For <Tooltip>: a thin crosshair, and the box at the top, off the line. */
 export const TIP = { cursor: { stroke: chartColour('guide'), strokeWidth: 1 }, position: { y: 0 } };
@@ -127,12 +156,15 @@ const CSS = `
 .ch-head__change--up{color:var(--ch-up);}
 .ch-head__change--down{color:var(--ch-down);}
 .ch-head__note{color:var(--ch-soft);font-weight:500;font-size:0.9rem;}
+.ch-figures__box{container-type:inline-size;min-width:0;}
 .ch-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8.5rem,100%),1fr));gap:0.5rem 1.25rem;margin:0;}
+.ch-figures dd.ch-figures__note{font-family:var(--ch-font);font-weight:600;font-size:0.9rem;line-height:1.35;overflow-wrap:normal;}
+@container (max-width:28rem){.ch-figures>div:has(.ch-figures__note){grid-column:1/-1;}}
 .ch-figures dt{color:var(--ch-soft);font-weight:600;font-size:0.9rem;}
 .ch-figures dd{margin:0;font-family:var(--ch-font-big);font-weight:600;font-size:1.7rem;line-height:1.2;color:var(--ch-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
 .ch-figures dd.ch-figures--up{color:var(--ch-up);}
 .ch-figures dd.ch-figures--down{color:var(--ch-down);}
-.ch-pills{display:flex;flex-wrap:wrap;gap:0.15rem;max-width:100%;padding:0.2rem;border-radius:26px;background:var(--ch-pill);}
+.ch-pills{align-self:flex-start;display:flex;flex-wrap:wrap;gap:0.15rem;max-width:100%;padding:0.2rem;border-radius:26px;background:var(--ch-pill);}
 .ch-pill{min-height:44px;min-width:44px;padding:0.2rem 0.8rem;border:0;border-radius:22px;background:transparent;color:var(--ch-soft);font-weight:600;font-size:0.9rem;}
 .ch-pill[aria-pressed='true']{background:var(--ch-pillOn);color:var(--ch-ink);box-shadow:0 1px 4px rgb(31 22 64 / 24%);}
 .ch-tip{${vars(DARK_SERIES, 's-')}--ch-outline:${DARK.outline};max-width:16rem;padding:0.5rem 0.75rem;border-radius:12px;background:var(--ch-tip);color:var(--ch-tipInk);font-size:0.85rem;line-height:1.4;box-shadow:0 6px 20px rgb(31 22 64 / 30%);font-variant-numeric:tabular-nums;}
@@ -148,6 +180,17 @@ const CSS = `
 .ch-key__text{min-width:0;}
 .ch-key__name{font-weight:600;}
 .ch-swatch{flex:none;}
+.flowkey{display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem;margin:0;color:var(--ch-soft);line-height:1.45;}
+.flowkey>span:not(.flowkey__why){margin-right:0.6rem;color:var(--ch-ink);}
+.flowkey__why{flex-basis:100%;}
+.ladder{display:flex;flex-direction:column;gap:1rem;margin:0;padding:0;list-style:none;}
+.ladder__row{display:flex;flex-direction:column;gap:0.3rem;}
+.ladder__label,.ladder__ready{margin:0;color:var(--ch-ink);line-height:1.4;}
+.ladder__label{font-weight:700;}
+.ladder__track{height:1.25rem;border-radius:8px;background:var(--bb-purple-tint,var(--ch-pill));overflow:hidden;}
+.ladder__bar{height:100%;border-radius:8px;background:${seriesColour('gic')};}
+.ladder__bar--ready{background:#ffd166;box-shadow:inset 0 0 0 1.5px var(--ch-outline);}
+.ladder__axis{display:flex;justify-content:space-between;color:var(--ch-soft);font-size:0.9rem;}
 .ch-donut{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:center;}
 @media (min-width:560px){.ch-donut{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}}
 .ch-donut__mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;color:var(--ch-soft);}
@@ -331,6 +374,16 @@ export function FillFade({ id, colour }: { id: string; colour: string }) {
     </defs>
   );
 }
+/** For the <Area> under a line, filled with that fade. */
+export const fadeArea = (id: string) =>
+  ({
+    type: 'linear',
+    stroke: 'none',
+    fill: `url(#${id})`,
+    fillOpacity: 1,
+    activeDot: false,
+    isAnimationActive: false,
+  }) as const;
 /** An id safe to use in url(#…). */
 export const useFillId = () => `ch${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
@@ -434,7 +487,68 @@ export function gapPoints(
   return { worth, putIn };
 }
 
-/** The worth line, a quiet grey step line for the money put in, and the gap between them shaded. */
+/**
+ * The gap as two shapes: above what was put in (earned) and below it. Where the lines cross partway
+ * between two days, both shapes start and stop exactly there. A shape with nothing in it is [].
+ */
+export function gapSides(
+  days: GapDay[],
+  x: (day: string) => number,
+  y: (v: number) => number,
+): { above: Point[]; below: Point[] } {
+  const at: { x: number; worth: number; putIn: number }[] = [];
+  days.forEach((d, i) => {
+    const here = x(d.day);
+    const last = days[i - 1];
+    if (last) {
+      const before = d.worth - d.flow; // the end of this day, but for money moved on it
+      const from = last.worth - last.putIn;
+      const to = before - last.putIn;
+      if (from * to < 0) {
+        const cross = x(last.day) + ((here - x(last.day)) * from) / (from - to);
+        at.push({ x: cross, worth: last.putIn, putIn: last.putIn });
+      }
+      at.push({ x: here, worth: before, putIn: last.putIn });
+    }
+    at.push({ x: here, worth: d.worth, putIn: d.putIn });
+  });
+  const ground = at.map((p): Point => [p.x, y(p.putIn)]).reverse();
+  const side = (pick: (a: number, b: number) => number): Point[] =>
+    at.every((p) => pick(p.worth, p.putIn) === p.putIn)
+      ? []
+      : [...at.map((p): Point => [p.x, y(pick(p.worth, p.putIn))]), ...ground];
+  return { above: side(Math.max), below: side(Math.min) };
+}
+
+const path = (p: Point[]) => `M${p.map(([px, py]) => `${px},${py}`).join('L')}`;
+const STROKE = {
+  fill: 'none',
+  strokeWidth: LINE.strokeWidth,
+  strokeLinecap: LINE.strokeLinecap,
+  strokeLinejoin: LINE.strokeLinejoin,
+} as const;
+const GAP_FILL = 0.2;
+
+/** Grey diagonal stripes, for url(#id): never mistaken for the tint of money earned. */
+function Hatch({ id }: { id: string }) {
+  return (
+    <defs>
+      <pattern
+        id={id}
+        width="6"
+        height="6"
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(45)"
+      >
+        <rect width="6" height="6" fill={chartColour('below')} fillOpacity={0.14} />
+        <line x1="1" x2="1" y1="0" y2="6" stroke={chartColour('below')} strokeWidth={1.25} />
+      </pattern>
+    </defs>
+  );
+}
+
+/** The worth line, a quiet grey step line for the money put in, and the gap between them shaded:
+ *  tinted where it's money earned, grey stripes where it's below what was put in. */
 export function WorthGap({
   days,
   colour,
@@ -444,40 +558,88 @@ export function WorthGap({
   colour: string;
   ground: string;
 }) {
+  const hatch = useFillId();
   const xs = useXAxisScale();
   const ys = useYAxisScale();
   if (!xs || !ys || days.length === 0) return null;
-  const { worth, putIn } = gapPoints(
-    days,
-    (d) => Number(xs(d)),
-    (v) => Number(ys(v)),
-  );
-  const path = (p: Point[]) => `M${p.map(([px, py]) => `${px},${py}`).join('L')}`;
-  const line = {
-    fill: 'none',
-    strokeWidth: 2,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-  } as const;
+  const x = (d: string) => Number(xs(d));
+  const y = (v: number) => Number(ys(v));
+  const { worth, putIn } = gapPoints(days, x, y);
+  const { above, below } = gapSides(days, x, y);
   return (
     <ZIndexLayer zIndex={200}>
-      <path
-        className="ch-gap"
-        d={`${path([...worth, ...[...putIn].reverse()])}Z`}
-        fill={colour}
-        fillOpacity={GAP_FILL}
-      />
-      <path className="ch-gap__in" d={path(putIn)} stroke={ground} {...line} />
-      <path className="ch-gap__worth" d={path(worth)} stroke={colour} {...line} />
+      {above.length > 0 && (
+        <path className="ch-gap" d={`${path(above)}Z`} fill={colour} fillOpacity={GAP_FILL} />
+      )}
+      {below.length > 0 && (
+        <>
+          <Hatch id={hatch} />
+          <path className="ch-gap-below" d={`${path(below)}Z`} fill={`url(#${hatch})`} />
+        </>
+      )}
+      <path className="ch-gap__in" d={path(putIn)} stroke={ground} {...STROKE} />
+      <path className="ch-gap__worth" d={path(worth)} stroke={colour} {...STROKE} />
     </ZIndexLayer>
   );
 }
-const GAP_FILL = 0.2;
-/** The shaded gap's own sample, for the key. */
-export function GapSwatch({ colour }: { colour: string }) {
+
+/** What the money earned: one line around a zero line, with the same tint between them, above or
+ *  below. */
+export function EarnedLine({
+  days,
+  colour,
+}: {
+  days: { day: string; earned: number }[];
+  colour: string;
+}) {
+  const plot = usePlotArea();
+  const xs = useXAxisScale();
+  const ys = useYAxisScale();
+  if (!plot || !xs || !ys || days.length === 0) return null;
+  const zero = Number(ys(0));
+  const line = days.map((d): Point => [Number(xs(d.day)), Number(ys(d.earned))]);
+  const ends: Point[] = [
+    [line[line.length - 1][0], zero],
+    [line[0][0], zero],
+  ];
+  return (
+    <ZIndexLayer zIndex={200}>
+      <path
+        className="ch-earned"
+        d={`${path([...line, ...ends])}Z`}
+        fill={colour}
+        fillOpacity={GAP_FILL}
+      />
+      <line
+        className="ch-zero"
+        x1={plot.x}
+        x2={plot.x + plot.width}
+        y1={zero}
+        y2={zero}
+        stroke={chartColour('guide')}
+        strokeWidth={1.5}
+      />
+      <path className="ch-earned__line" d={path(line)} {...STROKE} style={{ stroke: colour }} />
+    </ZIndexLayer>
+  );
+}
+
+/** A shaded gap's own sample, for the key: the tint of money earned, or with no colour, the grey
+ *  stripes of "below". */
+export function GapSwatch({ colour }: { colour?: string }) {
+  const hatch = useFillId();
   return (
     <svg className="ch-swatch" width="28" height="14" viewBox="0 0 28 14" aria-hidden="true">
-      <rect x="2" y="1" width="24" height="12" rx="4" fill={colour} fillOpacity={GAP_FILL} />
+      {!colour && <Hatch id={hatch} />}
+      <rect
+        x="2"
+        y="1"
+        width="24"
+        height="12"
+        rx="4"
+        fill={colour ?? `url(#${hatch})`}
+        fillOpacity={colour ? GAP_FILL : 1}
+      />
     </svg>
   );
 }
@@ -664,24 +826,30 @@ export function ChartHeadline({
   );
 }
 
-/** A few figures side by side, each with its name. A signed one can be green or calm purple. */
+/** A few figures side by side, each with its name, and a short note under it if it has one. A
+ *  signed one can be green or calm purple. */
 export function ChartFigures({
   items,
 }: {
-  items: { name: string; value: string; way?: -1 | 0 | 1 }[];
+  items: { name: string; value: string; way?: -1 | 0 | 1; note?: string }[];
 }) {
   return (
-    <dl className="ch-figures">
-      <ChartStyles />
-      {items.map(({ name, value, way }) => (
-        <div key={name}>
-          <dt>{name}</dt>
-          <dd className={way ? (way > 0 ? 'ch-figures--up' : 'ch-figures--down') : undefined}>
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="ch-figures__box">
+      <dl className="ch-figures">
+        <ChartStyles />
+        {items.map(({ name, value, way, note }) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd
+              className={`ch-figures__value${way ? (way > 0 ? ' ch-figures--up' : ' ch-figures--down') : ''}`}
+            >
+              {value}
+            </dd>
+            {note && <dd className="ch-figures__note">{note}</dd>}
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -719,7 +887,7 @@ export function Pills<K extends string>({
 export interface Series {
   key: string;
   colour: string;
-  /** A line pattern, so lines differ by more than colour. */
+  /** Its line pattern, if it isn't SERIES' own ('' is solid). */
   dash?: string;
 }
 
@@ -727,6 +895,7 @@ export interface Series {
 export function Swatch({ o, kind }: { o: Series; kind: 'line' | 'fill' }) {
   const fill = seriesColour(o.key, o.colour);
   const outline = needsOutline(o.key);
+  const dash = o.dash ?? seriesDash(o.key);
   return (
     <svg className="ch-swatch" width="28" height="14" viewBox="0 0 28 14" aria-hidden="true">
       {kind === 'fill' ? (
@@ -759,8 +928,8 @@ export function Swatch({ o, kind }: { o: Series; kind: 'line' | 'fill' }) {
             y2="7"
             stroke={fill}
             strokeWidth="3"
-            strokeLinecap={o.dash ? 'butt' : 'round'}
-            strokeDasharray={o.dash || undefined}
+            strokeLinecap={dash ? 'butt' : 'round'}
+            strokeDasharray={dash || undefined}
           />
         </>
       )}
