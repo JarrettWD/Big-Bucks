@@ -168,6 +168,7 @@ Screens only: no migration, no database function, no money logic, so no local ti
 - **Old links:** Growth and Money in open Total worth. Markets, which its What's new card still names, opens Funds and goes straight to the card.
 - **Stage 12 checklist:** What if? is named in launch step 6, with a one-line check (18, 18, 2). `20261218000000_fund_paid.sql` is on the Jan 2 migration list.
 - **Tests first:** the tab row at 360px (normal and large text, the app's font and a wide one) and the old links failed before the change.
+- **Results:** database 2,950 of 2,950 (Fable's to-do aside), Vitest 544 of 544, end-to-end 159 of 159, lint and build clean.
 
 ### Block 2: Total worth shows worth next to what she put in (Dec 18)
 
