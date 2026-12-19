@@ -2,6 +2,7 @@
 
 import { formatCents, toCents, type Cents } from '../../lib/money';
 import { formatDate } from '../../lib/format';
+import type { DayLabel } from '../../charts/chartStyle';
 import type { FundRange, GraphName, GraphTab, WorthRange } from './graphData';
 import { formatPrice, signedPct } from './graphData';
 
@@ -71,6 +72,21 @@ export const UNIT_GROUP = 'Show in';
 export const UNIT_DOLLARS = { short: '$', long: 'Dollars' };
 export const UNIT_PERCENT = { short: '%', long: 'Percent' };
 export const FUND_GROUP = 'Which fund?';
+
+/**
+ * The days under a chart, and the ways to write one, fullest first; the chart takes the fullest
+ * that fits. Over more than about 3 months it names months, not days.
+ */
+export function dayAxis(days: string[], year: number): { days: string[]; labels: DayLabel[] } {
+  const day = (d: string) => formatDate(d, year);
+  const dayOnly = (d: string) => formatDate(d);
+  const month = (d: string) => dayOnly(d).split(' ')[0];
+  const monthYear = (d: string) =>
+    d.startsWith(`${year}-`) ? month(d) : `${month(d)} ${d.slice(0, 4)}`;
+  const yearOnly = (d: string) => d.slice(0, 4);
+  const months = new Set(days.map((d) => d.slice(0, 7))).size;
+  return { days, labels: months > 4 ? [monthYear, month, yearOnly] : [day, dayOnly, month] };
+}
 
 export const SHOW_TABLE = 'Show as a table';
 export const HIDE_TABLE = 'Hide the table';

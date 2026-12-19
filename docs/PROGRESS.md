@@ -157,6 +157,18 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: date labels on the charts never overlap (Dec 19)
+
+A fix, found by the classroom demo (its commit `9797794`) and adapted here. Screens only; nothing on main or production.
+
+- **The problem:** with large text or a wide font, dates under a chart could land on each other. It was worst when a chart shows last year's dates, which carry their year ("Nov 23, 2026" on "Dec 10, 2026"): every chart in early January, right at launch.
+- **The fix:** each chart measures its labels in the font, text size and letter spacing really in use, and shows only as many as fit. Ranges over about 3 months show months; shorter ones show days, and drop the year when it's tight. One rule (`fitDays` in `chartStyle.tsx`, the words in `graphText.ts`) for Total worth, How each option grew, Funds and Compare the markets. What if? is a list of amounts with no dates, so it needed nothing.
+- **Two things beyond the demo's fix:** her first two days are labelled too (both dates sit at the edges, so they're nudged in), and "You paid" stays inside the chart and off the price labels however wide it gets.
+- **Tests:** a one-time sweep (130% text with letter spacing, 150% text, a wide font; all six sizes; every range; this year's and last year's dates) failed 18 of 18 before the fix and passed 18 of 18 after, then was deleted. Kept: one small test at 360px with 150% text and letter spacing, and unit tests of the rule.
+- **A test of ours, not the app:** "a passed deadline shows straight away" expected one "Time's up" card, but on Dec 19 two of Sky's GICs matured on the same day. It now looks at its own GIC.
+
+- **Results:** database 2,950, unit 558 and browser 163 of 163 all pass; lint, types and build are clean. Screen-only, so no local time machine (CI runs it).
+
 ### Block 2: Total worth's Worth / Earned switch (Dec 18)
 
 The last feature change before launch: from here, block-2 takes fixes only until Jan 9. Screens only; nothing on main or production.

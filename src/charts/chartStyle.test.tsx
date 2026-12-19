@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { dayAxis } from '../kid/graphs/graphText';
 import { BRAND, contrast, INK, MOVE, OPTION } from '../lib/colours';
 import {
   ChartHeadline,
   crosses,
   DARK,
   DARK_SERIES,
-  dayTicks,
+  fitDays,
   gapPoints,
   gapSides,
   LIGHT,
@@ -124,28 +125,69 @@ describe('niceTicks', () => {
   });
 });
 
-describe('dayTicks', () => {
-  it('a year: the first day of each quarter only', () => {
-    expect(dayTicks(days('2026-01-15', 365), 8)).toEqual([
-      '2026-04-01',
-      '2026-07-01',
-      '2026-10-01',
-      '2027-01-01',
-    ]);
+describe('the days under a chart', () => {
+  // Any font: each letter is `px` wide.
+  const font = (px: number) => (text: string) => text.length * px;
+  const room = (width: number) => ({ width, left: 9, right: 14, gap: 12 });
+  const words = (d: string[], px: number, width: number, year = 2027) =>
+    fitDays(d, dayAxis(d, year).labels, font(px), room(width)).map((t) => t.text);
+
+  it('a year: months, on the same months every time', () => {
+    const d = days('2027-01-15', 365);
+    expect(words(d, 7, 900)).toEqual(['Mar', 'May', 'Jul', 'Sep', 'Nov', 'Jan 2028']);
+    expect(words(d, 8, 200)).toEqual(['Apr', 'Jul', 'Oct', 'Jan']);
   });
-  it('shorter: as many as fit, in order, never on the edge', () => {
-    const d = days('2026-09-01', 90);
-    for (const room of [2, 3, 4, 9]) {
-      const t = dayTicks(d, room);
-      expect(t.length).toBe(Math.min(room, 6));
-      expect(t).not.toContain(d[0]);
-      expect(t).not.toContain(d[89]);
-      expect([...t].sort()).toEqual(t);
+  it('half a year, on a phone, with large text and a wide font: months, never on each other', () => {
+    const d = days('2026-09-13', 184);
+    expect(words(d, 11, 320)).toEqual(['Nov 2026', 'Jan', 'Mar']);
+    expect(words(d, 14, 260)).toEqual(['Nov', 'Jan', 'Mar']);
+    expect(words(d, 7, 900)[0]).toBe('Oct 2026'); // with more room, every month
+  });
+  it('three months just after New Year: the days drop last year’s number when it’s tight', () => {
+    const d = days('2026-10-09', 93);
+    expect(words(d, 7, 900)[0]).toMatch(/^Oct \d+, 2026$/);
+    expect(words(d, 9, 300)[0]).toMatch(/^Oct \d+$/);
+  });
+  it('a month or three: days, spread out and off the edges', () => {
+    const d = days('2027-09-01', 90);
+    const t = fitDays(d, dayAxis(d, 2027).labels, font(7), room(320));
+    expect(t.length).toBeGreaterThanOrEqual(3);
+    for (const x of t) expect(x.text).toMatch(/^[A-Z][a-z]{2} \d+$/);
+    expect(t.map((x) => x.day)).not.toContain(d[0]);
+    expect(t.map((x) => x.day)).not.toContain(d[89]);
+  });
+  it('several years: names the years, never the same words twice', () => {
+    for (const width of [250, 320, 900]) {
+      const t = words(days('2027-01-09', 3654), 8, width, 2037);
+      expect(t.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(t).size).toBe(t.length);
+      expect(t.join(' ')).toMatch(/20\d\d/);
     }
   });
-  it('copes with one day, or none', () => {
-    expect(dayTicks(['2026-09-01'], 4)).toEqual(['2026-09-01']);
-    expect(dayTicks([], 4)).toEqual([]);
+  it('never overlaps, repeats itself or leaves the chart, whatever the font, size and range', () => {
+    for (const n of [1, 2, 5, 22, 31, 64, 92, 125, 184, 366, 800, 3654])
+      for (const px of [5, 7, 9, 11, 14, 20])
+        for (const width of [60, 200, 260, 320, 500, 1000]) {
+          const d = days('2026-11-20', n);
+          const t = fitDays(d, dayAxis(d, 2027).labels, font(px), room(width));
+          let end = -Infinity;
+          for (const { day, text } of t) {
+            const half = font(px)(text) / 2;
+            const at = (n > 1 ? d.indexOf(day) / (n - 1) : 0.5) * width;
+            const x = Math.max(half - 9, Math.min(width + 14 - half, at)); // nudged off an edge
+            expect(x - half, `${n} days, ${px} px, ${width} wide`).toBeGreaterThanOrEqual(
+              Math.max(end + 12, -9),
+            );
+            expect(x + half).toBeLessThanOrEqual(width + 14);
+            end = x + half;
+          }
+          expect(new Set(t.map((l) => l.text)).size).toBe(t.length);
+        }
+  });
+  it('her first two days are labelled, at the edges, and no days is fine', () => {
+    expect(words(['2027-01-09'], 11, 260)).toEqual(['Jan 9']);
+    expect(words(['2027-01-09', '2027-01-10'], 11, 260)).toEqual(['Jan 9', 'Jan 10']);
+    expect(fitDays([], [String], font(7), room(300))).toEqual([]);
   });
 });
 
@@ -166,6 +208,17 @@ describe('the "You paid" label', () => {
     ];
     const s = placeLabel(line, [], 100, size, plot, 54);
     expect(s).toMatchObject({ x: 190, above: false });
+  });
+  it('too wide to sit beside the top value’s label: it goes above that label', () => {
+    const wall: [number, number][] = [
+      [0, 30],
+      [320, 250],
+    ];
+    const s = placeLabel(wall, [], 140, { w: 300, h: 15 }, plot, 54);
+    expect(s.above).toBe(true);
+    expect(s.y + s.h).toBeLessThanOrEqual(plot.y - 5 - 15);
+    // Wider than the plot itself: it starts at the chart's left edge, never off it.
+    expect(placeLabel(wall, [], 140, { w: 328, h: 15 }, plot, 54).x).toBe(2);
   });
   it('is never crossed by the line, whatever its shape', () => {
     for (let seed = 1; seed <= 300; seed++) {

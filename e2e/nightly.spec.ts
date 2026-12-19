@@ -821,15 +821,16 @@ test('a passed deadline shows straight away; the run then acts on it', async ({ 
       // 12:01 am the day after her last day to choose: the card stays, greyed out.
       await db.setClock(`${ends} 00:01`);
       await kidSignIn(page, sky.username, sky.pin);
-      const card = page.locator('.banner__card--over');
+      // This GIC's own card: another GIC of hers can be ready the same day (Dec 19, 2026: the
+      // 3-month one from look.spec.ts and this 1-month one both matured on Mar 19).
+      const card = page.locator('.banner__card--over', { hasText: 'Your $10.' });
+      const ready = page.locator('.gic__ready--over', { hasText: 'Your $10.' });
       await expect(card).toHaveCount(1);
       await expect(card).toContainText("⏰ Time's up for this GIC.");
       await expect(card).toContainText('Your $10.');
       await expect(card).toContainText('goes into your savings tonight.');
       await expect(card.getByRole('button', { name: "Choose what's next" })).toBeDisabled();
-      await expect(
-        page.locator('.gic__ready--over').getByRole('button', { name: 'Choose' }),
-      ).toBeDisabled();
+      await expect(ready.getByRole('button', { name: 'Choose' })).toBeDisabled();
       // Her GIC card's greyed Choose looks just like the Home card's (Dad, 2026-12-05): the
       // purple one at half strength still looked tappable.
       const look = (l: import('@playwright/test').Locator) =>
@@ -837,9 +838,9 @@ test('a passed deadline shows straight away; the run then acts on it', async ({ 
           const c = getComputedStyle(e);
           return { bg: c.backgroundColor, colour: c.color, opacity: c.opacity };
         });
-      expect(
-        await look(page.locator('.gic__ready--over').getByRole('button', { name: 'Choose' })),
-      ).toEqual(await look(card.getByRole('button', { name: "Choose what's next" })));
+      expect(await look(ready.getByRole('button', { name: 'Choose' }))).toEqual(
+        await look(card.getByRole('button', { name: "Choose what's next" })),
+      );
       // An old link to the choice screen says the same, with no choices.
       await page.goto(`./kid/gic/${gicId}`);
       await expect(page.getByRole('heading', { name: "Time's up for this GIC." })).toBeVisible();

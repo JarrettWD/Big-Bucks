@@ -328,3 +328,36 @@ test('total worth: a tap says what it’s worth, what went in, what it earned, a
     await page.screenshot({ path: `test-results/layout/worth-tapped-${text.name}.png` });
   }
 });
+
+// The hardest type on the smallest phone (2026-12-19): dates from last year used to land on top of
+// each other ("Nov 23, 2026" on "Dec 10, 2026"). Kept from a one-time sweep of every dated chart at
+// all six sizes.
+test('150% text with extra letter spacing: no date or "You paid" touches another word', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  // Early next year: every date on the fund chart is last year's, so its full form has the year.
+  await page.route('**/rest/v1/rpc/graph_ranges', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    const ranges = (await response.json()) as { today: string };
+    const today = `${Number(ranges.today.slice(0, 4)) + 1}${ranges.today.slice(4)}`;
+    await route.fulfill({ response, json: { ...ranges, today } });
+  });
+  await signIn(page);
+  await page.goto('./kid/graphs?g=funds');
+  await page.addStyleTag({
+    content: `html { font-size: 150% !important; }
+      * { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }`,
+  });
+  const dates = page
+    .locator('.ch-figure text:not(.ch-label--paid)')
+    .filter({ hasText: /^[A-Z][a-z]{2}( |$)/ });
+  for (const range of ['1 month', '3 months', '6 months']) {
+    await page.getByRole('button', { name: range }).click();
+    await expect(page.locator('.ch-label--paid')).toHaveText(/^You paid \$[\d,.]+ a unit$/);
+    // At least two dates, so "no overlap" can't pass by showing none.
+    await expect.poll(() => dates.count(), range).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => chartProblems(page), range).toEqual([]);
+  }
+});
