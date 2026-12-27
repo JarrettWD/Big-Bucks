@@ -1,24 +1,26 @@
-// `npm run rollback:check`: proves the price fix's rollback on the LOCAL Supabase (Dad's review,
-// 2026-11-14). The rollback is "redeploy nightly v4": the function deployed before the price fix,
-// left running against the new database. This puts v4's exact code (from main at b99aac8, the
-// commit v4 was deployed from) in place of the local nightly function, runs one evening with it
-// against the price-fix database, checks the money came out right, then puts v5 back.
+// `npm run rollback:check`: proves block 2's nightly rollback on the LOCAL Supabase (Dad's review,
+// 2026-12-26). The rollback is "redeploy nightly v5": the function production ran before Jan 2,
+// 2027, left running against the new database. This puts v5's exact code (main at cc39128, the
+// last commit before block 2; unchanged since 3635470, which v5 was deployed from) in place of
+// the local nightly function, runs one evening with it against block 2's database, checks the
+// money came out right, then puts this branch's version (v6) back.
 //
-// Needs the demo (npm run demo): Robin buys $10.00 of the TSX fund that morning.
-// One evening, the way production would run with v4 after the migrations:
-//   4:30 pm  v4 asks for nothing for today (the database lists today's close only from 9:00 pm),
+// Needs the demo (npm run demo): Robin buys $10.00 of the TSX fund that morning. Local Supabase
+// must have been started from this folder, so its functions container serves these files.
+// One evening, the way production would run with v5 after the migrations:
+//   4:30 pm  v5 asks for nothing for today (the database lists today's close only from 9:00 pm),
 //            runs the jobs that need no price; her buy waits;
-//   9:30 pm  v4 fetches today's closes, they're stored and final, her buy settles at today's
+//   9:30 pm  v5 fetches today's closes, they're stored and final, her buy settles at today's
 //            close, every job is done, reconcile finds nothing wrong.
-// v4 doesn't have the price fix's extras (bounded catch-up, the provider log, the price check):
-// with v4 back, a long gap catches up the old way, as before the price fix.
+// v5 doesn't have block 2's extras (one day per call, and the slow-call warning): with v5 back,
+// up to 5 days run in one call, as before Jan 2.
 
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { LocalDb } from '../timemachine/db.ts';
 import { LOCAL_API_URL } from './local.ts';
 
-const V4_COMMIT = 'b99aac8';
+const V5_COMMIT = 'cc39128';
 const FILES = ['supabase/functions/nightly/index.ts', 'supabase/functions/_shared/lib.ts'];
 const URL = `${LOCAL_API_URL}/functions/v1/nightly`;
 const KEY = 'local-nightly-key-for-this-computer-only'; // supabase/config.toml, this computer only
@@ -48,7 +50,8 @@ async function call(): Promise<{ status: number; body: Record<string, unknown> }
 /**
  * Waits until the restarted runtime answers a wrong key (401), which runs nothing. Calling the
  * function for real here would run tonight's work on the real clock. Which version answered is
- * checked from the first real call: v5's answer has a "mismatches" field, v4's doesn't.
+ * checked from the real calls: v6's answer has "slowest_call_ms", v5's doesn't; both have
+ * "mismatches", which v4's didn't.
  */
 async function waitForRuntime(): Promise<void> {
   for (let i = 0; i < 60; i++) {
@@ -91,10 +94,10 @@ async function main(): Promise<void> {
     );
     if (!robin) throw new Error('No demo kid: run "npm run demo" first.');
     console.log(
-      `Rollback check: nightly v4 (main ${V4_COMMIT}) against the price-fix database, on ${day}.`,
+      `Rollback check: nightly v5 (main ${V5_COMMIT}) against block 2's database, on ${day}.`,
     );
 
-    for (const f of FILES) writeFileSync(f, execSync(`git show ${V4_COMMIT}:${f}`));
+    for (const f of FILES) writeFileSync(f, execSync(`git show ${V5_COMMIT}:${f}`));
     restartFunctions();
     await waitForRuntime();
 
@@ -110,21 +113,23 @@ async function main(): Promise<void> {
       [robin.account_id],
     );
 
-    // 4:30 pm with v4.
+    // 4:30 pm with v5.
     await db.setClock(`${day} 16:30`);
     const early = await call();
     check(
-      '4:30 pm: v4 runs without an error',
+      '4:30 pm: v5 runs without an error',
       early.status === 200,
       JSON.stringify(early.body).slice(0, 300),
     );
     check(
-      'it is v4 answering (no price-fix fields in its reply)',
-      early.body.mode === 'nightly' && !('mismatches' in early.body),
+      "it is v5 answering (the price check is in its reply, block 2's timing isn't)",
+      early.body.mode === 'nightly' &&
+        'mismatches' in early.body &&
+        !('slowest_call_ms' in early.body),
     );
     const prices = (early.body.prices ?? []) as { missing: string[] }[];
     check(
-      "4:30 pm: v4 isn't asked for today's closes (not ready until 9:00 pm)",
+      "4:30 pm: v5 isn't asked for today's closes (not ready until 9:00 pm)",
       prices.every((p) => !p.missing.includes(day)),
       JSON.stringify(prices).slice(0, 200),
     );
@@ -149,11 +154,11 @@ async function main(): Promise<void> {
       core.map((c) => c.job).join(', '),
     );
 
-    // 9:30 pm with v4.
+    // 9:30 pm with v5.
     await db.setClock(`${day} 21:30`);
     const late = await call();
     check(
-      '9:30 pm: v4 runs without an error',
+      '9:30 pm: v5 runs without an error',
       late.status === 200,
       JSON.stringify(late.body).slice(0, 300),
     );
@@ -206,7 +211,7 @@ async function main(): Promise<void> {
   }
   restartFunctions();
   await waitForRuntime();
-  console.log('v5 is back in place (supabase/functions as committed).');
+  console.log('v6 is back in place (supabase/functions as committed).');
   const failed = checks.filter((c) => !c.ok);
   console.log(
     failed.length === 0
