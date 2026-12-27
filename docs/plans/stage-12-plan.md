@@ -220,7 +220,7 @@ Tell me when each is done (with request numbers and times), and I'll check it re
 1. **Morning, read-only:** Fri Jan 8's run was clean (reconcile ok, no open alerts); the morning backup and health check green; "The project has never paused" checked and ticked.
 2. **After 11:45 am: backup by hand.** Record its counts. The reset needs a backup **from the last 2 hours** whose counts match every table it clears, so steps 2 and 3 happen back to back, with nothing done on the test account in between.
 3. **`prelaunch_reset('clear the test history')`**: the database owner, in the SQL Editor (never with a sign-in). Then read-only: the cleared tables are empty, the kept ones are unchanged, and there's one row in `prelaunch_resets`.
-4. **`launched_at` set.** Then check that `prelaunch_reset` now refuses.
+4. **`launched_at` set**, straight after the reset: `select public.mark_launched();` in the SQL Editor (exact words and refusals in `jan-9-launch-script.md`). Then check that `prelaunch_reset` now refuses.
 5. **The girls' accounts** with the setup script.
 6. **Every phase 2 feature switched to "Everyone"** in Settings, **before either girl signs in** (Dad, 2026-11-27). When she finishes onboarding, every feature already on for her is marked as seen, so she never gets its "What's new" card (some of those cards were written before later wording changes, for example the inflation switch's old name). A feature switched on after that would show her its card.
    - All nine switches: wish list, personalisation, badges, inflation, **What if?**, compare the markets, reflection, statements, view modes.

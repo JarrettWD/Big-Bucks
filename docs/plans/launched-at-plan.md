@@ -1,6 +1,6 @@
-# Plan: setting `launched_at` on launch day (plan only, nothing built)
+# Plan: setting `launched_at` on launch day
 
-Written 2026-12-26 for Dad and Moose. No code until Dad says OK.
+Written 2026-12-26 for Dad and Moose. **Decided the same day: `mark_launched()`** (the last section), built as `20261226000000_mark_launched.sql` for the Jan 2 session. The one-off migration below wasn't built; it's kept as the record of what was considered. The Jan 9 steps are in `jan-9-launch-script.md`.
 
 ## Why
 
@@ -88,7 +88,8 @@ select public.mark_launched();
 
 It follows the pattern already used for `mark_production()` and `prelaunch_reset()`. The rules, the parent log row and the rehearsal stay the same.
 
-## To decide
+## As built
 
-1. The one-off migration, or `mark_launched()`? `mark_launched()` has to be built and reviewed **before the Dec 31 merge**.
-2. Is the 2-hour rule right? It matches the reset's own rule.
+- The same rules, plus two kinds of activity the plan didn't name: an account whose setup has begun, and any parent action since the reset.
+- It doesn't need the production mark, so it can be rehearsed on a local copy.
+- Rehearsed on a restored production copy on Dec 26. The full launch-day rehearsal, girls' accounts included, is still to do on Jan 5–8.

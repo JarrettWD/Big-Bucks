@@ -1,15 +1,40 @@
 # Launch day script: Sat Jan 9, 2027 (DRAFT)
 
-Drafted 2026-12-26 for Dad's review. It covers launch steps 6 and 7 of `stage-12-plan.md`, section 7: from the feature switches to each girl's first deposit. The girls are **Girl 1** and **Girl 2** here; no names go in the repo.
+Drafted 2026-12-26 for Dad's review. It covers launch steps 2 to 7 of `stage-12-plan.md`, section 7: from the reset to each girl's first deposit. The girls are **Girl 1** and **Girl 2** here; no names go in the repo.
 
 **The golden rule:** one girl at a time, all the way through. If something's off, stop there. Nothing here is urgent, and "Big Bucks needs a little fix, let's have a snack" is a fine thing to say.
 
 ## Before this script starts
 
-From `stage-12-plan.md`, section 7, steps 1 to 5, all done after 11:45 am:
+From `stage-12-plan.md`, section 7, steps 1 to 5, all done after 11:45 am. **Close Big Bucks on every phone and tablet first, and leave it closed until the launch is marked.** Even the test kid signing in counts as activity, and you'd have to start again from the backup.
 
-- [ ] Backup by hand, then `prelaunch_reset`, within 2 hours, with nothing done in between. Take it by hand even if one ran overnight.
-- [ ] **Straight after the reset: `launched_at` set** (the one-off migration, or one line in the SQL Editor: `launched-at-plan.md`, waiting for Dad's choice). Then run `prelaunch_reset` once more: it must refuse. **No girl's account is made, and no girl signs in, until it does.**
+- [ ] **Backup by hand:** the `big-bucks-backups` repo → **Actions** → **Backup** → **Run workflow**. Green. Do it by hand even if one ran overnight.
+- [ ] **The reset, within 2 hours.** Supabase → **SQL Editor** → **New query** → paste → **Run**:
+
+  ```sql
+  select public.prelaunch_reset('clear the test history');
+  ```
+
+  It says "Test history cleared: … rows from 22 tables. Every account, rate, setting and price is kept, and every balance is now $0.00."
+- [ ] **Mark the launch, straight after the reset.** Same place, **New query**, this one line → **Run**:
+
+  ```sql
+  select public.mark_launched();
+  ```
+
+  It says "Big Bucks has launched: 2027-01-09 …, Alberta time. The pre-launch reset can never run again."
+
+  | If it says | Do this |
+  |---|---|
+  | "Run the pre-launch reset first…" | The reset didn't run, or it was over 2 hours ago. Take a backup, run the reset, then this line. |
+  | "Something happened since the reset (…)" | Someone opened the app, or you did something in the parent app. Close them all. Take a new backup, run the reset, then this line. |
+  | "There is already a real (not test) account…" | A girl's account was made too early. Stop and ask Buck. |
+  | "The parent log needs exactly one parent login…" | Stop and ask Buck. |
+  | "Big Bucks has already launched…" | It worked the first time. Carry on. |
+  | Anything else | Stop and ask Buck. Nothing was changed. |
+
+- [ ] **Prove it:** run the reset line once more. It must refuse: "Big Bucks has launched (launched_at is set), so the pre-launch reset can never run again."
+- [ ] Buck checks, read-only: one `launched_at`, one line in the parent log, an empty ledger. **No girl's account is made until this passes.**
 - [ ] Both girls' accounts made with the setup script.
 - [ ] Dad has ready: the cash for each first deposit, his phone signed in to the parent app, his authenticator, both usernames and PINs on paper.
 - [ ] Mom is there for the agreement.
@@ -191,7 +216,7 @@ Mom and she read it together. Good ones to stop and talk about:
 - [ ] Each girl's savings, plus anything she moved, equals the cash she handed over.
 - [ ] Reconcile is clean for both, with no open alerts.
 - [ ] Two agreements, version 2, each signed by her and by Dad.
-- [ ] The parent log has the nine switches, two countersignatures and two approvals.
+- [ ] The parent log has the launch, the nine switches, two countersignatures and two approvals.
 - [ ] Backup by hand, green, with both accounts in it. Health check green.
 - [ ] After 9:30 pm: the first nightly run is clean.
 
@@ -203,8 +228,7 @@ Mom and she read it together. Good ones to stop and talk about:
 
 ## Open questions for Dad and Moose
 
-1. **How is `launched_at` set?** Two ways are written up in `launched-at-plan.md`: a one-off migration on the day, or a function shipped on Jan 2 that you call in the SQL Editor. Choose one, then we rehearse it on a local production copy on Jan 5–8.
-2. **The deposit cap:** stay at $1,000.00, or change it before they sign? The agreement shows the number of that day.
-3. **Who goes first?** Decide with Mom before the day.
-4. **How much is each first deposit?** It has to reach the GIC and fund minimum for those choices to show.
-5. **Six switches show short code names** (inflation, whatif, …) in Settings. It works; plain names would be a small screen change.
+1. **The deposit cap:** stay at $1,000.00, or change it before they sign? The agreement shows the number of that day.
+2. **Who goes first?** Decide with Mom before the day.
+3. **How much is each first deposit?** It has to reach the GIC and fund minimum for those choices to show.
+4. **Six switches show short code names** (inflation, whatif, …) in Settings. It works; plain names would be a small screen change.

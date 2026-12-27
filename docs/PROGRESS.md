@@ -157,6 +157,18 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: mark_launched(), one line on launch day (Dec 26)
+
+Approved by Dad and Moose from `docs/plans/launched-at-plan.md`. Ships in the Jan 2 session as migration 26 (`20261226000000_mark_launched.sql`); nothing on main or production.
+
+- **What it does:** `select public.mark_launched();` in the SQL Editor, straight after the pre-launch reset, sets `launched_at` once and logs it in the parent log in Dad's name. After that the reset can never run again. It moves no money.
+- **What it refuses, changing nothing:** no reset in the last 2 hours; anything since the reset (a row in any table the reset clears, an account's setup begun, a parent action); a girl's account; not exactly one parent login; a second run; and anyone but the database owner.
+- **Permissions:** no grant to any role. `explicit_grants_test` and the restore's permission check both now name the five owner-only functions.
+- **Tests:** `mark_launched_test.sql`, 38 checks, written first. Each guard was taken out in turn (11 ways), and the tests caught every one.
+- **The dry run on a production copy, repeated with all 26:** restore PASS, 26 of 26 applied, fill-ins 3 and 0, balances and ledger unchanged, reconcile clean, permissions PASS, and the structure identical to a fresh build. Then the launch rehearsed on it: 504 rows cleared, launched once, every refusal as expected. The copy is deleted.
+- **On the day:** Big Bucks has to be closed on every device from the backup until the launch is marked, because even a sign-in counts as activity. It's in the launch script.
+- **Results:** database 2,990, unit 562 and browser 163 of 163 all pass; lint, types and build are clean. No money logic changed, so no local time machine (CI runs it).
+
 ### Block 2: a restore can't leave anything open, and the way back to nightly v5 is tested (Dec 26)
 
 Found by the Jan 2 dry run on a local copy of production. No migration, no money logic, nothing on main or production.

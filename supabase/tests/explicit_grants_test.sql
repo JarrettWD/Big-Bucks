@@ -4,7 +4,7 @@
 -- project) must give exactly production's grants. Any table added later without its grants fails
 -- here: add its grants in the migration that creates it, and its row below.
 begin;
-select plan(7);
+select plan(9);
 
 create temp table expected (obj text, grantee text, privilege text);
 insert into expected values
@@ -215,6 +215,21 @@ select is_empty($$
      and r.rolname in ('anon', 'authenticated', 'service_role')
      and has_function_privilege(r.oid, p.oid, 'EXECUTE')
 $$, 'the reconcile check, the kept old check and the unit-days functions are owner only');
+
+-- What only the database owner may run, by hand in the SQL Editor (Dad, 2026-12-26: mark_launched).
+select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public'
+              and p.proname in ('mark_launched', 'prelaunch_reset', 'mark_production', 'after_restore', 'set_backup_login')), 5,
+  'the five owner-only functions are all there');
+select is_empty($$
+  select p.oid::regprocedure::text || ' / ' || r.rolname
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   cross join pg_roles r
+   where n.nspname = 'public'
+     and p.proname in ('mark_launched', 'prelaunch_reset', 'mark_production', 'after_restore', 'set_backup_login')
+     and r.rolname in ('anon', 'authenticated', 'service_role', 'backup_reader')
+     and has_function_privilege(r.oid, p.oid, 'EXECUTE')
+$$, '...and nobody but the owner may run them');
 
 select * from finish();
 rollback;

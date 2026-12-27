@@ -486,8 +486,16 @@ Just before the girls start, this clears the beta's history: every transaction, 
 select public.prelaunch_reset('clear the test history');
 ```
 
-3. It answers "Test history cleared: … rows from 16 tables …". It refuses, and changes nothing, if there's no backup from the last 2 hours, if anything changed since that backup, or if `launched_at` is set (then it can never run again).
-4. The next morning's backup is allowed to be smaller, once, and says "(after the pre-launch reset)" in its commit message.
+3. It answers "Test history cleared: … rows from 22 tables …". It refuses, and changes nothing, if there's no backup from the last 2 hours, if anything changed since that backup, or if `launched_at` is set (then it can never run again).
+4. **On launch day only, straight after the reset**, mark the launch in a new query:
+
+```sql
+select public.mark_launched();
+```
+
+   It answers "Big Bucks has launched: …" and the reset can never run again. It refuses, and changes nothing, if there was no reset in the last 2 hours, if anything happened since the reset (even a sign-in), if a girl's account already exists, or if it has already run. The launch script (`docs/plans/jan-9-launch-script.md`) says what to do for each.
+
+5. The next morning's backup is allowed to be smaller, once, and says "(after the pre-launch reset)" in its commit message.
 
 ## Commit emails (each computer you commit from, once)
 

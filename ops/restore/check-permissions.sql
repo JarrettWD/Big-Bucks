@@ -8,6 +8,8 @@
 --   * the app's sign-ins (authenticated) and the server (service_role): only ever SELECT;
 --   * nobody but the owner and the backup login may look inside the private schema;
 --   * row-level security is on for every table in public;
+--   * what only the owner may run by hand (the reset, the launch, the production mark, …) is open
+--     to no other role, the backup login included;
 --   * a table or function made later isn't opened by itself (Supabase's default access is off).
 -- It can't know which functions a signed-in kid may run: the drill checks that by comparing
 -- every permission with the backup's, line by line.
@@ -59,6 +61,13 @@ begin
      cross join lateral aclexplode(d.defaclacl) a
      where d.defaclrole = 'postgres'::regrole and (d.defaclnamespace = 0 or n.nspname in ('public', 'private'))
        and (a.grantee = 0 or a.grantee::regrole::text in ('anon', 'authenticated', 'service_role'))
+    union all
+    select 7, r.rolname || ' can run ' || f.oid::regprocedure::text || ', which is for the owner only'
+      from pg_proc f join pg_namespace n on n.oid = f.pronamespace cross join pg_roles r
+     where n.nspname = 'public'
+       and f.proname in ('mark_launched', 'prelaunch_reset', 'mark_production', 'after_restore', 'set_backup_login')
+       and r.rolname in ('anon', 'authenticated', 'service_role', 'backup_reader')
+       and has_function_privilege(r.oid, f.oid, 'EXECUTE')
   )
   select array_agg(distinct p order by p) into v_problems from problems;
 

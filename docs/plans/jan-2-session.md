@@ -8,7 +8,7 @@ Written 2026-12-26 on `block-2`, after a full dry run on a local copy of product
 
 | Part | Change |
 |---|---|
-| Database | 25 migrations, listed in step 4 |
+| Database | 26 migrations, listed in step 4. The last one adds `mark_launched()`, which does nothing until Dad runs it on Jan 9 |
 | App (GitHub Pages) | The new graphs, What if? as its own tab, Total worth, Cancel this trade, Unlock, Fix a close typed twice, recent alerts |
 | Edge Function `nightly` | v5 → **v6**: one day per database call, and a warning when a call passes 4 seconds |
 | Edge Function `kid-login` | v2 → **v3**: same behaviour, its logic moved to a tested file |
@@ -61,7 +61,7 @@ npx supabase db push --linked --dry-run
 ```
 
 ### Step 4. Moose reviews the list ✋
-It must show **exactly these 25, in this order, and nothing else**:
+It must show **exactly these 26, in this order, and nothing else**:
 
 1. `20261201000000_big_market_days.sql`
 2. `20261201010000_why_cards.sql`
@@ -88,8 +88,9 @@ It must show **exactly these 25, in this order, and nothing else**:
 23. `20261212000100_close_fix_dividend_parts.sql`
 24. `20261212000200_stuck_trade_fixes.sql`
 25. `20261218000000_fund_paid.sql`
+26. `20261226000000_mark_launched.sql`
 
-Any migration added between Dec 26 and Dec 31 joins this list, and the dry run on a production copy is repeated. **Wait for Moose's OK and Dad's OK.**
+Any migration added after Dec 26 joins this list, and the dry run on a production copy is repeated. **Wait for Moose's OK and Dad's OK.**
 
 ### Step 5. Push
 From here until step 6 is finished, **don't use Fix a close**: the old app calls a function that no longer exists.
@@ -102,7 +103,7 @@ Two lines to look for:
 - `close_fix_lines: 3 fixes made before revisions filled in as revision 1, all matching the ledger.`
 - `close_fix_dividend_parts: 0 dividend amounts from earlier fixes filled in.`
 
-Then check that all 25 show on both sides (93 in all):
+Then check that all 26 show on both sides (94 in all):
 
 ```powershell
 npx supabase migration list --linked
@@ -128,7 +129,8 @@ Expected: **nightly v6** and **kid-login v3**, both ACTIVE; health still v6 and 
 - Ledger row count and last row, and the test kid's balances: the same as step 1's backup.
 - `close_fix_lines` has 3 rows (requests 17, 35 and 37); `close_fix_dividend_parts` has 0.
 - Reconcile is clean, with no new alerts.
-- Anonymous visitors can run only `ping`, and can read no table.
+- Anonymous visitors can run only `ping`, and can read no table. `ops/restore/check-permissions.sql` only reads: run it in the SQL Editor, and it must finish without an error.
+- `launched_at` isn't set. **Don't run `mark_launched()` today.** It would refuse anyway, because there's been no reset.
 
 ### Step 9. Phone checks (Dad)
 Close and reopen the app first, so it loads the new version. At phone, tablet and desktop sizes.
@@ -225,9 +227,11 @@ Production itself was never affected: anonymous visitors can run only `ping`.
 ## The dry run on Dec 26 (local, from backup `e53928a`)
 
 - **Restore:** 43 of 43 tables and all 10 balances match.
-- **The 25 migrations:** all applied, in order. The ledger, balances, accruals, requests, prices, GICs and parent log were identical before and after.
+- **The 26 migrations:** all applied, in order (run again that evening, once `mark_launched()` was added). The ledger, balances, accruals, requests, prices, GICs and parent log were identical before and after.
 - **Fill-ins:** `close_fix_lines` 3 of 3, matching ledger rows 47, 48 and 49. `close_fix_dividend_parts` 0, which is right because production has never paid a dividend. So **the second fill-in had nothing real to work on**; only its tests exercise it.
-- **Schema:** the upgraded copy matches a database built from all 93 migrations, apart from schema-level defaults that came from how the comparison database was made.
+- **Schema:** the upgraded copy is identical to a database built from all 94 migrations, all 755 permission lines included.
+- **Permissions check:** PASS after the restore, after the migrations, and after the launch rehearsal.
+- **Launch rehearsal on the same copy:** `mark_launched()` refused before the reset; the reset cleared 504 rows from 22 tables; it refused again after a sign-in by the test kid; then it launched once, and refused a second time. The reset was then off for good.
 - **Old and new reconcile:** identical on all 74 days from Oct 13 to Dec 25, with no problems.
-- **Database suite:** 2,950 of 2,950 (one is Fable's to-do) on the upgraded schema with starting rows. It can't pass with production's own rows in place, because the tests expect an empty database (42 of 76 files stop or miscount).
+- **Database suite** (before `mark_launched()` was added): 2,950 of 2,950 (one is Fable's to-do) on the upgraded schema with starting rows. It can't pass with production's own rows in place, because the tests expect an empty database (42 of 76 files stop or miscount).
 - **Run forward to Jan 12 on production's rows, with made-up closes:** 18 nights, all reconciled clean. December's interest 9¢, GIC #2's interest 15¢, and three dividends on Jan 4.
