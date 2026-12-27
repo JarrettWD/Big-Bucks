@@ -157,6 +157,19 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: a restore can't leave anything open, and the way back to nightly v5 is tested (Dec 26)
+
+Found by the Jan 2 dry run on a local copy of production. No migration, no money logic, nothing on main or production.
+
+- **The problem:** a new Supabase project gives anonymous visitors and every sign-in access to whatever is created in it. Production switched that off on day one (`20261002040000_rls.sql`), but `pg_dump` records only what's granted, never a default that was taken away. So a copy restored from a backup had every balance right and 1,358 things open that must not be. The drill passed anyway: it never looked at permissions. Production itself was never affected.
+- **The fix:** `ops/restore/prelude.sql` switches those defaults off before `schema.sql` loads. `ops/restore/check-permissions.sql` runs last, inside the same transaction, and cancels the whole restore if anything is open. The drill and a real rebuild (RUNBOOK) use the same two files.
+- **The drill also compares every permission** with the backup's, line by line. That catches what general rules can't, such as a signed-in kid being able to run an owner-only function.
+- **Proof it notices:** before the fix, the drill failed on the Dec 26 production backup. After it: PASS, 652 of 652 permissions, 43 of 43 tables, 10 of 10 balances. A backup of block 2's own database: PASS, 754 of 754 and 47 of 47. `--tamper-permissions`, `--open-defaults` and `--tamper` each make it FAIL. Each kind of rule in the check was broken on purpose, and each was caught.
+- **`npm run rollback:check` now tests going back to nightly v5** (`cc39128`) on block 2's database: 13 of 13. With v6 left in place on purpose, it fails.
+- **Also found, not fixed:** a backup doesn't hold the list of applied migrations, so after a rebuild a `db push` would try to run them all again. RUNBOOK warns about it; the fix is on the after-launch list.
+- **Plans written:** the Jan 2 session (`docs/plans/jan-2-session.md`), a draft of the Jan 9 launch script (`docs/plans/jan-9-launch-script.md`), and how to set `launched_at` (`docs/plans/launched-at-plan.md`, plan only, waiting for Dad's choice). The early-morning backups are on the after-launch list.
+- **Results:** database 2,950, unit 562 and browser 163 of 163 all pass; lint, types and build are clean. No money logic changed, so no local time machine (CI runs it).
+
 ### Block 2: date labels on the charts never overlap (Dec 19)
 
 A fix, found by the classroom demo (its commit `9797794`) and adapted here. Screens only; nothing on main or production.
@@ -513,7 +526,7 @@ Ships three reviewed branches: `rate-wording` (the rate **?**s and "Last day", t
   - `20261029000000_learning.sql` already grants `sell_reflections` explicitly (`revoke all`, then `select` to authenticated and service_role), so it wasn't edited (committed migrations stay as they are). backup_reader's SELECT comes from the project's own default privilege, not Supabase's, and is restated in the next migration.
   - New migration `20261102000000_explicit_grants.sql`: every table, view and sequence's grants written out, generated from the audit. A reset with it gives the same 137 grants as without it: a no-op, and on production too.
   - New test `explicit_grants_test.sql`: exact grants per role for every object; nothing for anon or PUBLIC; SELECT only; anon runs only `ping`. A probe table created without grants fails it.
-  - The restore drill loads the backup's `schema.sql`, which carries every GRANT, so restores keep production's grants.
+  - The restore drill loads the backup's `schema.sql`, which carries every GRANT. ~~So restores keep production's grants.~~ **Wrong, found Dec 26:** it doesn't carry the defaults production switched off, so a restore into a new project left everything open. Fixed Dec 26 (Stage log).
   - The Supabase CLI is pinned to exactly 2.119.0 (`package.json`; CI runs `npm ci`). Its local images still carry Supabase's old defaults for `supabase_admin`, but our tables are created by `postgres`, whose defaults our migration already sets. A CLI update is a deliberate change, and the grants test shows any difference.
   - CLAUDE.md now says: every migration that creates a table, view or sequence grants it in the same file.
 - **Saturday's dry run should list five migrations, in this order:** `20261029000000_learning.sql`, `20261030000000_rate_notice_tips.sql`, `20261031000000_rate_notice_wording.sql`, `20261101000000_matures_wording.sql`, `20261102000000_explicit_grants.sql`.

@@ -9,7 +9,7 @@ Drafted 2026-12-26 for Dad's review. It covers launch steps 6 and 7 of `stage-12
 From `stage-12-plan.md`, section 7, steps 1 to 5, all done after 11:45 am:
 
 - [ ] Backup by hand, then `prelaunch_reset`, within 2 hours, with nothing done in between. Take it by hand even if one ran overnight.
-- [ ] `launched_at` set, and `prelaunch_reset` refuses. **Open question 1 below: decide how before Jan 9.**
+- [ ] **Straight after the reset: `launched_at` set** (the one-off migration, or one line in the SQL Editor: `launched-at-plan.md`, waiting for Dad's choice). Then run `prelaunch_reset` once more: it must refuse. **No girl's account is made, and no girl signs in, until it does.**
 - [ ] Both girls' accounts made with the setup script.
 - [ ] Dad has ready: the cash for each first deposit, his phone signed in to the parent app, his authenticator, both usernames and PINs on paper.
 - [ ] Mom is there for the agreement.
@@ -203,7 +203,7 @@ Mom and she read it together. Good ones to stop and talk about:
 
 ## Open questions for Dad and Moose
 
-1. **How is `launched_at` set?** There's no working way yet. The app's own function needs your parent sign-in, but no screen offers it, and the SQL Editor has no sign-in. The tests set it with a direct insert as the database owner. That would work in the SQL Editor, but it skips the parent log. Choose the way, then rehearse it on Jan 5–8.
+1. **How is `launched_at` set?** Two ways are written up in `launched-at-plan.md`: a one-off migration on the day, or a function shipped on Jan 2 that you call in the SQL Editor. Choose one, then we rehearse it on a local production copy on Jan 5–8.
 2. **The deposit cap:** stay at $1,000.00, or change it before they sign? The agreement shows the number of that day.
 3. **Who goes first?** Decide with Mom before the day.
 4. **How much is each first deposit?** It has to reach the GIC and fund minimum for those choices to show.

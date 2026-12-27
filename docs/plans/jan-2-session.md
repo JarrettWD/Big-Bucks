@@ -17,8 +17,8 @@ Written 2026-12-26 on `block-2`, after a full dry run on a local copy of product
 ## Before the day (by Thu Dec 31)
 
 - [ ] `block-2` reviewed and merged into `main`; the release candidate passes everything (full suites, end-to-end twice, time machine, `rollback:check`), and CI is green on that exact commit.
-- [ ] **Nightly v5 tested against the new database.** `npm run rollback:check` still tests v4, which isn't what we'd go back to. Point it at v5 and run it.
-- [ ] **The restore gap fixed** (see "The last resort" below): a restore into a new Supabase project must not give anonymous visitors extra permissions.
+- [x] **Nightly v5 tested against the new database** (Dec 26): `npm run rollback:check` now puts v5's code (`cc39128`) in front of block 2's database: 13 of 13.
+- [x] **The restore gap fixed** (Dec 26, see "The last resort" below): a restore into a new Supabase project no longer leaves anything open, and the restore drill fails if it does.
 - [ ] Moose is available on Jan 2 to review the dry run.
 
 ## Morning (read-only, any time)
@@ -218,15 +218,9 @@ Only if the new check (#11) is the problem. `supabase/rollback/reconcile_previou
 They stay. Nothing is un-migrated: a problem is fixed with a new migration.
 
 ### The last resort: rebuilding from step 1's backup
-RUNBOOK, "Rebuilding production from a backup". **Not before the restore gap is fixed.** On Dec 26 the restored copy came back with every balance right but with the **wrong permissions**: a new Supabase project gives anonymous visitors default access to everything, the backup doesn't take it away, and the restore drill doesn't look. 149 privileged functions were open to anyone. These three lines, run **before** `schema.sql`, fixed it in the Dec 26 test:
+RUNBOOK, "Rebuilding production from a backup". On Dec 26 a restored copy came back with every balance right but **open to anyone**: a new Supabase project gives anonymous visitors access by default, and a backup can't carry the fact that production switched that off. Fixed the same day: every restore now starts with `ops/restore/prelude.sql`, which switches it off, and ends with `ops/restore/check-permissions.sql`, which cancels the whole restore if anything is open. The restore drill does both, and compares every permission with the backup's.
 
-```sql
-alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role;
-alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated, service_role;
-alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, service_role;
-```
-
-Production itself isn't affected: the Dec 26 backup shows anonymous visitors can run only `ping`.
+Production itself was never affected: anonymous visitors can run only `ping`.
 
 ## The dry run on Dec 26 (local, from backup `e53928a`)
 
