@@ -13,13 +13,18 @@
 //      from their own CSV (OWN_FILE_TABLES), the way a restore into a new project
 //      does (RUNBOOK, "Rebuilding production");
 //   3. runs after_restore(), which puts back what a dump leaves out;
-//   4. compares every table (rows and a checksum of every row), the logins, and
+//   4. checks nothing is open that must not be (ops/restore/check-permissions.sql, inside the
+//      restore's own transaction), and that every permission is exactly the backup's;
+//   5. compares every table (rows and a checksum of every row), the logins, and
 //      every account's balances with what the backup recorded at the time;
-//   5. removes the throwaway copy again.
+//   6. removes the throwaway copy again.
+// The first and last SQL files (ops/restore/) are the ones a real rebuild uses too.
 // It prints PASS or FAIL for each table group and each account, and exits 1 on any FAIL.
 //
 // --keep leaves the throwaway copy running (port 55322) to look around.
 // --tamper changes one ledger row after the restore, to prove the drill notices (it must FAIL).
+// --tamper-permissions lets signed-in kids run one owner-only function after the restore (it must FAIL).
+// --open-defaults restores the old way, with Supabase's default access left on (it must FAIL).
 
 import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -29,6 +34,7 @@ import {
   compareRestore,
   OWN_FILE_TABLES,
   parseCsv,
+  restorableSchema,
   type BalanceLine,
   type Summary,
 } from '../../ops/backup-repo/scripts/guards.ts';
@@ -72,11 +78,19 @@ export function copyCommand(table: string, columns: string[]): string {
   return `\\copy ${q(schema)}.${q(name)} (${columns.map(q).join(', ')}) from '/tmp/drill/${table}.csv' with (format csv, header true)`;
 }
 
+/** The useful part of a command's error: from psql's "ERROR:" on, without the SQL it repeats. */
+export function errorText(text: string): string {
+  const at = text.search(/\bERROR: /);
+  const useful =
+    at < 0 ? text.trim().slice(-1500) : text.slice(at).split(/\r?\nCONTEXT:|\r?\nLINE /)[0];
+  return useful.trim().slice(0, 1500);
+}
+
 function run(cmd: string, args: string[], what: string, input?: string): string {
   const r = spawnSync(cmd, args, { encoding: 'utf8', input, maxBuffer: 1024 * 1024 * 1024 });
   if (r.status !== 0)
     throw new Error(
-      `${what} failed:\n${(r.stderr || r.stdout || r.error?.message || '').trim().slice(-1500)}`,
+      `${what} failed:\n${errorText(r.stderr || r.stdout || r.error?.message || '')}`,
     );
   return r.stdout;
 }
@@ -122,21 +136,63 @@ function readBalances(file: string): BalanceLine[] {
   );
 }
 
-const PRELUDE = `
--- What a new Supabase project doesn't have yet: the backup login (the schema's grants
--- name it) and the two extensions Big Bucks turns on itself.
-do $$ begin
-  if not exists (select 1 from pg_roles where rolname = 'backup_reader') then
-    create role backup_reader nologin bypassrls;
-  end if;
-end $$;
-create extension if not exists pg_cron with schema pg_catalog;
-create extension if not exists pg_net with schema extensions;
-`;
+/** The files every restore uses, first and last: the drill and a real rebuild alike. */
+const RESTORE = join(here, '..', '..', 'ops', 'restore');
+
+/**
+ * What a new Supabase project gives everyone by itself (on hosted projects, tables until
+ * Oct 30, 2026). --open-defaults puts it back on, whatever the local Supabase version does.
+ */
+const OPEN_DEFAULTS = ['tables', 'sequences', 'functions']
+  .map(
+    (k) =>
+      `alter default privileges for role postgres in schema public grant all on ${k} to anon, authenticated, service_role;`,
+  )
+  .join(' ');
+
+/** Every permission a pg_dump schema sets, one per line, sorted (comments left out). */
+export function permissionLines(schemaSql: string): string[] {
+  return schemaSql
+    .split(/\r?\n/)
+    .filter((l) => /^(GRANT|REVOKE|ALTER DEFAULT PRIVILEGES) /.test(l))
+    .sort();
+}
+
+/** Is every permission in the restored copy exactly the backup's? */
+export function comparePermissions(
+  backupSchema: string,
+  restoredSchema: string,
+): { ok: boolean; lines: string[] } {
+  const want = permissionLines(backupSchema);
+  const got = permissionLines(restoredSchema);
+  if (want.length === 0)
+    return { ok: false, lines: ["FAIL  permissions: the backup's schema.sql has none to compare"] };
+  const wanted = new Set(want);
+  const have = new Set(got);
+  const extra = got.filter((l) => !wanted.has(l));
+  const missing = want.filter((l) => !have.has(l));
+  if (extra.length === 0 && missing.length === 0)
+    return { ok: true, lines: [`PASS  permissions: all ${want.length} match the backup's`] };
+  const some = (what: string, ls: string[]) => [
+    ...ls.slice(0, 10).map((l) => `      ${what}: ${l}`),
+    ...(ls.length > 10 ? [`      ${what}: and ${ls.length - 10} more`] : []),
+  ];
+  return {
+    ok: false,
+    lines: [
+      `FAIL  permissions: ${extra.length} not in the backup, ${missing.length} missing`,
+      ...some('not in the backup', extra),
+      ...some('missing', missing),
+    ],
+  };
+}
+
+/** As the daily backup dumps the schema (ops/backup-repo/scripts/backup.ts). */
+const SCHEMA_DUMP_ARGS = '--quote-all-identifiers --schema-only -n public -n private'.split(' ');
 
 export async function drill(
   dir: string,
-  opts: { keep: boolean; tamper: boolean },
+  opts: { keep: boolean; tamper: boolean; tamperPermissions: boolean; openDefaults: boolean },
 ): Promise<boolean> {
   const bad = folderProblem(dir);
   if (bad) throw new Error(bad);
@@ -165,12 +221,8 @@ export async function drill(
         ['cp', resolve(dir, 'csv', `${t}.csv`), `${CONTAINER}:/tmp/drill/${t}.csv`],
         `Copying csv/${t}.csv`,
       );
-    run(
-      'docker',
-      ['exec', '-i', CONTAINER, 'sh', '-c', 'cat > /tmp/drill/prelude.sql'],
-      'Copying the prelude',
-      PRELUDE,
-    );
+    for (const f of ['prelude.sql', 'check-permissions.sql'])
+      run('docker', ['cp', join(RESTORE, f), `${CONTAINER}:/tmp/drill/${f}`], `Copying ${f}`);
 
     const ownFiles = own.map((t) => `csv/${t}.csv`).join(', ');
     console.log(
@@ -182,6 +234,7 @@ export async function drill(
         '-1',
         '-f',
         '/tmp/drill/prelude.sql',
+        ...(opts.openDefaults ? ['-c', OPEN_DEFAULTS] : []),
         '-f',
         '/tmp/drill/schema.sql',
         '-c',
@@ -191,6 +244,8 @@ export async function drill(
         '-f',
         '/tmp/drill/data.sql',
         ...own.flatMap((t) => ['-c', copyCommand(t, backup.tables[t].columns)]),
+        '-f',
+        '/tmp/drill/check-permissions.sql',
       ],
       'The restore',
     );
@@ -216,6 +271,27 @@ export async function drill(
       );
     }
 
+    if (opts.tamperPermissions) {
+      psql(
+        ['-c', 'grant execute on function public.create_kid_account to authenticated'],
+        'Tampering with a permission',
+      );
+      console.log(
+        '(--tamper-permissions: signed-in kids were let into one owner-only function after the restore. The drill must FAIL.)',
+      );
+    }
+
+    // The same dump the backup takes, so the two lists of permissions are like for like.
+    const restoredSchema = run(
+      'docker',
+      ['exec', CONTAINER, 'pg_dump', '-U', 'postgres', '-d', 'postgres', ...SCHEMA_DUMP_ARGS],
+      "Reading the restored copy's permissions",
+    );
+    const permissions = comparePermissions(
+      readFileSync(join(dir, 'schema.sql'), 'utf8'),
+      restorableSchema(restoredSchema),
+    );
+
     const snap = await openSnapshot(DRILL_DB_URL);
     let restored: Summary;
     let restoredBalances: BalanceLine[];
@@ -228,10 +304,14 @@ export async function drill(
 
     const result = compareRestore(backup, restored, backupBalances, restoredBalances);
     console.log('');
-    for (const line of result.lines) console.log(line);
+    for (const line of [...permissions.lines, ...result.lines]) console.log(line);
+    const ok = permissions.ok && result.ok;
     console.log('');
-    console.log(result.ok ? 'RESTORE DRILL: PASS' : 'RESTORE DRILL: FAIL');
-    return result.ok;
+    console.log(ok ? 'RESTORE DRILL: PASS' : 'RESTORE DRILL: FAIL');
+    return ok;
+  } catch (e) {
+    console.log('RESTORE DRILL: FAIL');
+    throw e;
   } finally {
     if (opts.keep)
       console.log(
@@ -247,10 +327,15 @@ export async function drill(
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const dir = args.find((a) => !a.startsWith('--'));
-  if (!dir) throw new Error('Usage: npm run restore:drill -- <backup folder> [--keep] [--tamper]');
+  if (!dir)
+    throw new Error(
+      'Usage: npm run restore:drill -- <backup folder> [--keep] [--tamper] [--tamper-permissions] [--open-defaults]',
+    );
   const ok = await drill(resolve(dir), {
     keep: args.includes('--keep'),
     tamper: args.includes('--tamper'),
+    tamperPermissions: args.includes('--tamper-permissions'),
+    openDefaults: args.includes('--open-defaults'),
   });
   process.exit(ok ? 0 : 1);
 }

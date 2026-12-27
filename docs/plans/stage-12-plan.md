@@ -121,6 +121,7 @@ Each step waits for Dad's OK before the next. Read-only checks can be done in th
 **After 11:45 am:**
 1. Backup by hand; counts recorded.
 2. `db push --dry-run`: exactly block 2's migrations, listed on Dec 31. Dad reviews.
+   - The list so far (Dec 18): the 25 on `block-2` that aren't on main, from `20261201000000_big_market_days.sql` to `20261218000000_fund_paid.sql`. **`20261218000000_fund_paid.sql` joined on Dec 18** (Dad): one read-only function, `kid_fund_paid`, for "You paid $X a unit" on the fund charts. It moves no money.
 3. `db push`; up-to-date check.
 4. Edge Functions only if block 2 changed one (the maturity notice and the notes job are in SQL, so none is expected). If one is deployed, its new version is confirmed active.
 5. Deploy to GitHub Pages; confirm the live bundle.
@@ -219,14 +220,17 @@ Tell me when each is done (with request numbers and times), and I'll check it re
 1. **Morning, read-only:** Fri Jan 8's run was clean (reconcile ok, no open alerts); the morning backup and health check green; "The project has never paused" checked and ticked.
 2. **After 11:45 am: backup by hand.** Record its counts. The reset needs a backup **from the last 2 hours** whose counts match every table it clears, so steps 2 and 3 happen back to back, with nothing done on the test account in between.
 3. **`prelaunch_reset('clear the test history')`**: the database owner, in the SQL Editor (never with a sign-in). Then read-only: the cleared tables are empty, the kept ones are unchanged, and there's one row in `prelaunch_resets`.
-4. **`launched_at` set.** Then check that `prelaunch_reset` now refuses.
+4. **`launched_at` set**, straight after the reset: `select public.mark_launched();` in the SQL Editor (exact words and refusals in `jan-9-launch-script.md`). Then check that `prelaunch_reset` now refuses.
 5. **The girls' accounts** with the setup script.
 6. **Every phase 2 feature switched to "Everyone"** in Settings, **before either girl signs in** (Dad, 2026-11-27). When she finishes onboarding, every feature already on for her is marked as seen, so she never gets its "What's new" card (some of those cards were written before later wording changes, for example the inflation switch's old name). A feature switched on after that would show her its card.
-   - All nine switches: wish list, personalisation, badges, inflation, what-if, compare the markets, reflection, statements, view modes.
+   - All nine switches: wish list, personalisation, badges, inflation, **What if?**, compare the markets, reflection, statements, view modes.
+   - **What if? is now its own tab at the bottom** (Dad, 2026-12-18), so if its switch is missed, the girls' bottom bar has no What if? at all. Set it to Everyone with the others.
    - Start date **Jan 9, today**. A switch counts only from its start date, so a Jan 10 start would still be off when she onboards.
    - **Read-only check before step 7** (SQL Editor): every row says `true`.
      `select a.name, f.name as feature, public.feature_enabled(f.name, a.id) from public.accounts a cross join public.feature_list() f where not a.is_test order by 1, f.sort_order;`
-     If any row says `false`, stop: don't let a girl sign in until it's fixed.
+     There are **18 rows**: nine features for each girl, with one `whatif` row each. If any row says `false`, or a row is missing, stop: don't let a girl sign in until it's fixed.
+     `select count(*) as rows, count(*) filter (where public.feature_enabled(f.name, a.id)) as switched_on, count(*) filter (where f.name = 'whatif' and public.feature_enabled(f.name, a.id)) as what_if_on from public.accounts a cross join public.feature_list() f where not a.is_test;`
+     The short answer, for the same check: **18, 18, 2**.
 7. **Each girl, one at a time:** install on her phone, log in with her username and PIN, onboarding, the agreement (version 2, "matures") signed by her and countersigned by Dad.
 8. **The deposit cap:** if Dad wants a different starting cap than $1,000, change it now. Both girls get the notice, which ticks that box. Otherwise it's ticked the first time it changes.
 9. **Read-only:** reconcile clean for both girls; no alerts; the parent log has every step.
@@ -239,5 +243,11 @@ Tell me when each is done (with request numbers and times), and I'll check it re
 ## 8. After launch (not scheduled yet)
 
 - **The database suite fails loudly if it runs short (Dad, 2026-11-27).** Run on a database the demo or the end-to-end tests have just loaded, `supabase test db` gives about 1,549 tests instead of 2,386 and says FAIL in among the output. That's easy to misread as a real result. The fix: a wrapper (`npm run test:db`) that resets the local database first, then fails with a plain message if the total is below the expected count, with the expected count kept in one place in the repo and raised whenever tests are added. CI uses the same wrapper. Test tooling only; no money logic.
-- **Make the daily reconcile incremental (Dad, 2026-11-30; target within the first year).** Today one day's reconcile re-checks every account's whole history, so its time grows with history (block-2-plan, M1). Re-check only what changed since the last clean day, or one account per call, so the time stays flat. The 4-second health-check warning from M1 says when it's needed. Money path: full treatment (plan, Moose, known-answer tests, time machine).
+- ~~**Make the daily reconcile incremental**~~ Dropped (Dad, 2026-12-02): the targeted fix (block-2-plan M1, option (d), Jan 2) makes one day's reconcile about linear (0.9 s at 2 years), which removes the need for years; M1's 4-second alert says if that ever changes.
 - **Say the deposit limit once (Dad, 2026-11-29).** When the red "That's over your deposit limit. You can put in up to $X more." shows under the amount, the grey hint above it ("You can put in up to $X more.") says the same thing again. Hide the grey hint while the red message shows. Screen only (`src/kid/trade/Trade.tsx`), with a Vitest or end-to-end check.
+- **Backups that run in the early morning (soak report, 2026-12-26).** On seven days between Dec 7 and 25 (Dec 8, 10–14 and 16), the day's first backup ran between midnight and 4 am, and the 7:00 am one was skipped. Harmless so far: there was a backup every day, with the evening's nightly run in it.
+  - **Why:** GitHub's backstop is set for 12:37 pm but sometimes fires after midnight. It stops only if a backup was made in the last 12 hours, and by then the 7:00 am one is older than that, so it backs up. At 7:00 am the database sees a backup already recorded today and doesn't start another.
+  - **Why it matters:** "today's backup" can be made before the day begins, and the next one can then be up to 31 hours later, past the 30 hours at which the computer's sync warns.
+  - **The likely fix:** in the backup repo's `backup.yml`, change the backstop's 12 hours (`43200`) to 24 (`86400`). After a missed morning the newest backup is at least 29 hours old at 12:37 pm, so the backstop still works. The gap to accept: after an extra backup by hand the afternoon before, it would skip.
+  - **Until then:** always take a backup by hand on the day of a production session.
+- **A backup doesn't hold the list of applied migrations (2026-12-26).** After a rebuild, a `db push` would try to run every migration again. RUNBOOK warns about it. The fix: put the list in the backup, and have the restore fill it in.

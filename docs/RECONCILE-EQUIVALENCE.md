@@ -1,0 +1,63 @@
+# Reconcile equivalence (block 2, M1 (d)), 2026-12-03T02:21Z
+
+8 seeded histories of about 8 months (3 kids each), 200 days compared, 421 unit-days cases; 19 planted mistakes on 2 of them; plus the two-year history.
+
+- PASS: seed 1 (2026-06-10 to 2027-02-08, 1 close fix): 25 days × 3 accounts, both clean and identical
+- PASS: seed 1: the check's unit-days copy equals the posting calculation (58 cases)
+- PASS: seed 1: a wrong balance on one day's interest row: both report the same (accrual; expected accrual)
+- PASS: seed 1: a missing day of interest: both report the same (accrual; expected accrual)
+- PASS: seed 1: a wrong waiting-GIC amount: both report the same (accrual; expected accrual)
+- PASS: seed 1: a wrong rate on one day: both report the same (accrual; expected accrual)
+- PASS: seed 1: a wrong exact amount accrued: both report the same (accrual; expected accrual)
+- PASS: seed 1: a monthly interest line a cent high: both report the same (accrual, posting; expected posting)
+- PASS: seed 1: a dividend a cent high: both report the same (accrual, posting; expected posting)
+- PASS: seed 1: a fund buy at the wrong price: both report the same (posting; expected posting)
+- PASS: seed 1: a GIC purchase a cent off on the GIC side: both report the same (accrual, gic, posting, worth; expected posting)
+- PASS: seed 1: savings below zero: both report the same (accrual, negative, posting; expected negative)
+- PASS: seed 1: a fund with no units that still has a cost: both report the same (fund_cost; expected fund_cost)
+- PASS: seed 1: more money held than savings has (checked for today): both report the same (held; expected held)
+- PASS: seed 1: a pending request that holds the wrong amount (checked for today): both report the same (held; expected held)
+- PASS: seed 1: the balances shown a cent off the ledger (a stand-in view; checked for today): both report the same (app_figures; expected app_figures)
+- PASS: seed 1: a GIC with no purchase line: both report the same (gic, posting, worth; expected gic)
+- PASS: seed 1: a GIC past its maturity date still active: both report the same (accrual, missed, posting; expected missed)
+- PASS: seed 1: a month's interest never paid: both report the same (accrual, missed; expected missed)
+- PASS: seed 1: something posted twice: both report the same (accrual, duplicate, posting; expected duplicate)
+- PASS: seed 1: a request approved after it ran out of time: both report the same (expiry; expected expiry)
+- PASS: seed 2 (2026-06-19 to 2027-02-17, 0 close fixes): 25 days × 3 accounts, both clean and identical
+- PASS: seed 2: the check's unit-days copy equals the posting calculation (60 cases)
+- PASS: seed 2: a wrong balance on one day's interest row: both report the same (accrual; expected accrual)
+- PASS: seed 2: a missing day of interest: both report the same (accrual; expected accrual)
+- PASS: seed 2: a wrong waiting-GIC amount: both report the same (accrual; expected accrual)
+- PASS: seed 2: a wrong rate on one day: both report the same (accrual; expected accrual)
+- PASS: seed 2: a wrong exact amount accrued: both report the same (accrual; expected accrual)
+- PASS: seed 2: a monthly interest line a cent high: both report the same (accrual, posting; expected posting)
+- PASS: seed 2: a dividend a cent high: both report the same (accrual, posting; expected posting)
+- PASS: seed 2: a fund buy at the wrong price: both report the same (posting; expected posting)
+- PASS: seed 2: a GIC purchase a cent off on the GIC side: both report the same (accrual, gic, posting, worth; expected posting)
+- PASS: seed 2: savings below zero: both report the same (accrual, negative, posting; expected negative)
+- PASS: seed 2: a fund with no units that still has a cost: both report the same (fund_cost; expected fund_cost)
+- PASS: seed 2: more money held than savings has (checked for today): both report the same (held; expected held)
+- PASS: seed 2: a pending request that holds the wrong amount (checked for today): both report the same (held; expected held)
+- PASS: seed 2: the balances shown a cent off the ledger (a stand-in view; checked for today): both report the same (app_figures; expected app_figures)
+- PASS: seed 2: a GIC with no purchase line: both report the same (gic, posting, worth; expected gic)
+- PASS: seed 2: a GIC past its maturity date still active: both report the same (accrual, missed, posting; expected missed)
+- PASS: seed 2: a month's interest never paid: both report the same (accrual, missed; expected missed)
+- PASS: seed 2: something posted twice: both report the same (accrual, duplicate, posting; expected duplicate)
+- PASS: seed 2: a request approved after it ran out of time: both report the same (expiry; expected expiry)
+- PASS: seed 3 (2026-06-28 to 2027-02-26, 1 close fix): 25 days × 3 accounts, both clean and identical
+- PASS: seed 3: the check's unit-days copy equals the posting calculation (43 cases)
+- PASS: seed 4 (2026-07-07 to 2027-03-07, 0 close fixes): 25 days × 3 accounts, both clean and identical
+- PASS: seed 4: the check's unit-days copy equals the posting calculation (45 cases)
+- PASS: seed 5 (2026-07-16 to 2027-03-16, 1 close fix): 25 days × 3 accounts, both clean and identical
+- PASS: seed 5: the check's unit-days copy equals the posting calculation (45 cases)
+- PASS: seed 6 (2026-07-25 to 2027-03-25, 0 close fixes): 25 days × 3 accounts, both clean and identical
+- PASS: seed 6: the check's unit-days copy equals the posting calculation (45 cases)
+- PASS: seed 7 (2026-08-03 to 2027-04-03, 1 close fix): 25 days × 3 accounts, both clean and identical
+- PASS: seed 7: the check's unit-days copy equals the posting calculation (63 cases)
+- PASS: seed 8 (2026-08-12 to 2027-04-12, 0 close fixes): 25 days × 3 accounts, both clean and identical
+- PASS: seed 8: the check's unit-days copy equals the posting calculation (62 cases)
+- PASS: two years (seed 0): 3 days × 3 accounts, both clean and identical
+- PASS: two years: the check's unit-days copy equals the posting calculation (146 cases)
+- PASS: every planted kind was detected by both (accrual, app_figures, duplicate, expiry, fund_cost, gic, held, missed, negative, posting, worth)
+
+**EQUIVALENCE: PASS**

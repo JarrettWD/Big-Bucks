@@ -20,13 +20,13 @@ export default defineConfig({
     // other tests change demo data.
     {
       name: 'layout',
-      testMatch: /(layout|graphs|dashboard|viewas).spec.ts/,
+      testMatch: /(layout|graphs|charts|dashboard|viewas).spec.ts/,
       use: { ...devices['Pixel 7'] },
     },
     {
       name: 'android-chrome',
       testIgnore:
-        /(layout|graphs|dashboard|viewas|approvals|settings|fix|onboarding|nightly|look|learn).spec.ts/,
+        /(layout|graphs|charts|dashboard|viewas|approvals|settings|fix|onboarding|nightly|look|learn|stuckTrade|deadline).spec.ts/,
       dependencies: ['layout'],
       use: { ...devices['Pixel 7'] },
     },
@@ -81,6 +81,22 @@ export default defineConfig({
       name: 'nightly',
       testMatch: /nightly.spec.ts/,
       dependencies: ['learn'],
+      use: { ...devices['Pixel 7'] },
+    },
+    // R1 (review fixes): Dad cancels a stuck trade from the Dashboard. It plants a stuck trade for
+    // Robin and cancels it, so it runs after everything that reads her requests.
+    {
+      name: 'stuck-trade',
+      testMatch: /stuckTrade.spec.ts/,
+      dependencies: ['nightly'],
+      use: { ...devices['Pixel 7'] },
+    },
+    // A passed deadline, on fixed dates: it reloads the demo as if it were another day, so it
+    // runs after everything.
+    {
+      name: 'deadline',
+      testMatch: /deadline.spec.ts/,
+      dependencies: ['stuck-trade'],
       use: { ...devices['Pixel 7'] },
     },
   ],

@@ -9,6 +9,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { LocalDb } from '../scripts/timemachine/db.ts';
 import { kid, kidSignIn, logins, parentSignIn, typePin } from './helpers';
+import { layoutProblems, SIZES } from './layoutCheck';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -303,31 +304,8 @@ test('a feature switch, a note and a ? explanation', async ({ page }) => {
     `Checked every kid's badges after changing a feature switch: gave ${given.badges} to Sky.`,
   );
 
-  // Reword the note already written (the demo's big Nasdaq-100 day).
-  const notes = page.getByRole('region', { name: 'Market-move notes' });
-  const [note] = await rows<{ id: string; body: string }>(
-    `select id::text, body from public.notes order by note_date desc, id desc limit 1`,
-  );
-  const item = notes.locator('.set__list .set__row').first();
-  await expect(item.locator('.set__words')).toHaveText(note.body);
-  const before = await footprint();
-  await item.getByRole('button', { name: /^Edit the/ }).click();
-  await item.getByRole('textbox').fill('Tech companies had a great day.');
-  await expect(item).toContainText('No notice: the girls simply see the new wording.');
-  await item.getByRole('button', { name: 'Back' }).click();
-  expect(await footprint()).toBe(before);
-  await item.getByRole('button', { name: /^Edit the/ }).click();
-  await item.getByRole('textbox').fill('Tech companies had a great day.');
-  await expect(item.locator('.set__record')).toContainText('Reworded the Nasdaq-100 note for');
-  await item.getByRole('button', { name: 'Yes, save this wording' }).click();
-  await expect(page.getByRole('status')).toContainText('Reworded the Nasdaq-100 note for');
-  const [edited] = await rows<Record<string, string>>(
-    `select (select body from public.notes where id = $1) as body,
-            (select details ->> 'before' from public.parent_actions where action = 'edit_note'
-              order by id desc limit 1) as was`,
-    [note.id],
-  );
-  expect(edited).toEqual({ body: 'Tech companies had a great day.', was: note.body });
+  // The market-move notes card is gone (block 2, S1): big market days are worked out live.
+  await expect(page.getByRole('region', { name: 'Market-move notes' })).toHaveCount(0);
 
   // Reword a ? explanation.
   const glossary = page.getByRole('region', { name: 'The ? explanations' });
@@ -536,4 +514,61 @@ test("resetting a girl's PIN: a one-time code, then she chooses a new PIN at sig
     [resetKid.username],
   );
   expect(n?.title).toBe('Dad reset your PIN');
+});
+
+test("Dad unlocks a girl who locked herself out: her same PIN works, and it's logged", async ({
+  page,
+  browser,
+}) => {
+  // R4 (review fixes, Moose, 2026-12-08): Settings → Logins shows "Unlock" while she's locked.
+  // A throwaway test kid locks herself out with 5 wrong PINs; Dad unlocks her; her PIN is unchanged.
+  const { unlockKid } = logins();
+  const wrong = unlockKid.pin === '000000' ? '111111' : '000000';
+  const kidPage = await (await browser.newContext()).newPage();
+  await kidSignIn(kidPage, unlockKid.username, wrong);
+  for (let i = 0; i < 4; i++) await typePin(kidPage, wrong);
+  await expect(kidPage.getByRole('alert')).toContainText('taking a break');
+
+  await open(page);
+  const card = page.getByRole('region', { name: 'Logins' });
+  const row = card.locator('li', { hasText: 'Unlock Test' });
+  await expect(row).toContainText('Locked out after too many wrong PINs');
+  await expect(
+    card.locator('li', { hasText: 'Robin' }).getByRole('button', { name: /Unlock/ }),
+  ).toHaveCount(0);
+  await row.getByRole('button', { name: 'Unlock Unlock Test' }).click();
+  await expect(row).toContainText(
+    'Unlock Test can sign in again straight away, with the PIN she already has.',
+  );
+
+  // The row with its confirm open fits at a small phone, a tablet and a desktop.
+  for (const size of SIZES.filter((s) =>
+    ['small-phone', 'tablet-portrait', 'desktop'].includes(s.name),
+  )) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await row.scrollIntoViewIfNeeded();
+    expect(await layoutProblems(page), `layout problems at ${size.name}`).toEqual([]);
+    await row.screenshot({ path: `test-results/layout/unlock-${size.name}.png` });
+  }
+
+  await row.getByRole('button', { name: 'Yes, unlock Unlock Test' }).click();
+  await expect(card.getByRole('status')).toContainText(
+    'Done. Unlock Test can sign in again with her own PIN.',
+  );
+  await expect(row).not.toContainText('Locked out');
+  await expect(row.getByRole('button', { name: 'Unlock Unlock Test', exact: true })).toHaveCount(0);
+  expect(await lastLog()).toMatchObject({
+    summary: "Unlocked Unlock Test's login. Her PIN didn't change.",
+  });
+  const [alerts] = await rows<{ open: string }>(
+    `select count(*)::text as open from public.alerts
+      where kind = 'lockout' and resolved_at is null and details ->> 'username' = $1`,
+    [unlockKid.username],
+  );
+  expect(alerts.open, 'her lockout alert has settled').toBe('0');
+
+  // On the same device, her own PIN now signs her in.
+  await typePin(kidPage, unlockKid.pin);
+  await expect(kidPage).toHaveURL(/\/kid/);
+  await kidPage.context().close();
 });

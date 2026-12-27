@@ -388,6 +388,27 @@ async function main(): Promise<void> {
               [...args, null, a.checked ? a.amount : null, crypto.randomUUID()],
             );
           }
+          case 'fix_close': {
+            // Dad answers the provider's mismatch alert for this close: he has checked the official
+            // close, and fixes it.
+            const open = await db.q<{ id: string }>(
+              `select id::text from public.alerts where kind = 'price_mismatch' and resolved_at is null
+                  and details ->> 'fund_id' = $1 and details ->> 'date' = $2`,
+              [a.fund, a.day],
+            );
+            for (const { id } of open) {
+              const ack = await db.call(PARENT, 'select public.acknowledge_alert($1)', [
+                Number(id),
+              ]);
+              if (!ack.ok) return ack;
+            }
+            // Typed twice, as the screen sends it (R2).
+            return db.call(
+              PARENT,
+              'select public.correct_fund_price($1, $2::date, $3::numeric, $3::numeric, $4)',
+              [a.fund, a.day, a.close, 'Time machine: the official close'],
+            );
+          }
           case 'cancel': {
             const target = changeId.get(a.label);
             if (!target) throw new Error(`nothing labelled ${a.label}`);
@@ -502,19 +523,19 @@ async function main(): Promise<void> {
 
     const missed = (d: Day) => d >= MISSED.from && d <= MISSED.to;
 
-    // run_daily in bounded steps (5 days a call), as the nightly function calls it since the
-    // price fix; the last call's answer, and how many calls it took.
+    // run_daily in bounded steps (ONE day a call since block 2, M1; 5 since the price fix), as
+    // the nightly function calls it; the last call's answer, and how many calls it took.
     let boundedCalls = 0;
     let longestCatchUp = 0;
     const runDaily = async (day: Day) => {
       let res: { status: string; completed_through: string | null; more: boolean };
       let n = 0;
       do {
-        const r = await db.call(SERVER, 'select public.run_daily($1, 5)', [day]);
-        if (!r.ok) throw new Error(`run_daily(${day}, 5) failed: ${r.error}`);
+        const r = await db.call(SERVER, 'select public.run_daily($1, 1)', [day]);
+        if (!r.ok) throw new Error(`run_daily(${day}, 1) failed: ${r.error}`);
         res = r.value as typeof res;
         n++;
-        if (n > 100) throw new Error(`run_daily(${day}, 5) never finished`);
+        if (n > 100) throw new Error(`run_daily(${day}, 1) never finished`);
       } while (res.more);
       boundedCalls += n;
       longestCatchUp = Math.max(longestCatchUp, n);
@@ -565,9 +586,10 @@ async function main(): Promise<void> {
     let mismatchRuns = 0;
     const observeConfirmed = async (day: Day) => {
       for (const c of closes.filter((x) => x.day === day && published.has(`${x.fund}|${x.day}`))) {
+        // The provider has the true close, even where the published one was wrong (R2).
         const o = await db.call(SERVER, 'select public.record_price_observations($1, $2::jsonb)', [
           c.fund,
-          JSON.stringify([{ date: day, close: c.close }]),
+          JSON.stringify([{ date: day, close: c.provider ?? c.close }]),
         ]);
         if (!o.ok) throw new Error(`record_price_observations failed: ${o.error}`);
       }
@@ -794,7 +816,7 @@ async function main(): Promise<void> {
     record(
       'Catch-up runs in bounded steps (the price fix)',
       longestCatchUp > 1,
-      `${boundedCalls} run_daily calls of at most 5 days; the longest catch-up took ${longestCatchUp} calls; ${mismatchRuns} provider checks, no mismatch`,
+      `${boundedCalls} run_daily calls of one day each; the longest catch-up took ${longestCatchUp} calls; ${mismatchRuns} provider checks, no mismatch`,
     );
     record(
       'Missed week and late close caught up',
@@ -894,6 +916,18 @@ async function comparePostings(
       dbPostings.push({ ...base, kind: 'gic_interest', cents: amt, gic: gl });
     else if (r.type === 'dividend')
       dbPostings.push({ ...base, kind: 'dividend', cents: amt, fund: r.fund_id as FundId });
+    else if (r.type === 'correction' && stem === 'fix' && ref === 'close')
+      dbPostings.push(
+        r.vehicle === 'stock'
+          ? {
+              ...base,
+              kind: 'fix_units',
+              cents: 0n,
+              units: Q.dec(r.units!),
+              fund: r.fund_id as FundId,
+            }
+          : { ...base, kind: 'fix_money', cents: amt },
+      );
     else if (r.type === 'correction')
       dbPostings.push(
         amt > 0n
@@ -959,6 +993,8 @@ async function comparePostings(
       });
   }
 
+  await comparePaid(db, rows, accounts);
+
   const count = (ps: Posting[]) => {
     const m = new Map<string, number>();
     for (const p of ps) m.set(postingKey(p), (m.get(postingKey(p)) ?? 0) + 1);
@@ -978,6 +1014,66 @@ async function comparePostings(
     'Every posted amount matches (rounded up)',
     !mismatchCount.has('Every posted amount matches (rounded up)'),
     `${dbPostings.length} ledger events: ${[...byKind].map(([k, n]) => `${n} ${k.replace(/_/g, ' ')}`).join(', ')}`,
+  );
+}
+
+/**
+ * "You paid" (2026-12-18): average cost worked out here from her ledger lines, with exact
+ * fractions. Every sale must take out the average × its units (the cost she's shown), and
+ * kid_fund_paid must give the same average for what she holds at the end.
+ */
+async function comparePaid(
+  db: LocalDb,
+  rows: {
+    account_id: string;
+    vehicle: string;
+    amount_cents: string;
+    units: string | null;
+    fund_id: string | null;
+    posting_key: string | null;
+  }[],
+  accounts: Record<string, string>,
+): Promise<void> {
+  const name = 'What she paid per unit matches every sale';
+  const held = new Map<string, { units: Q; cost: bigint }>();
+  let sales = 0;
+  for (const r of rows) {
+    if (r.vehicle !== 'stock') continue;
+    const key = `${r.account_id}|${r.fund_id}`;
+    const h = held.get(key) ?? { units: Q.ZERO, cost: 0n };
+    const units = Q.dec(r.units!);
+    if (r.posting_key?.startsWith('trade:') && units.sign() < 0) {
+      const sold = Q.ZERO.sub(units);
+      const share = Q.of(h.cost).mul(sold).div(h.units).round();
+      const cost = sold.eq(h.units) ? h.cost : share < 1n ? 1n : share > h.cost ? h.cost : share;
+      sales++;
+      if (h.cost > 0n && cost !== -BigInt(r.amount_cents))
+        differ(
+          name,
+          `${r.posting_key}: shown ${cents(-BigInt(r.amount_cents))}, average ${cents(cost)}`,
+        );
+    }
+    held.set(key, { units: h.units.add(units), cost: h.cost + BigInt(r.amount_cents) });
+  }
+  let holdings = 0;
+  for (const acct of Object.values(accounts))
+    for (const f of FUNDS) {
+      const h = held.get(`${acct}|${f}`);
+      const [r] = await db.q<{ paid: string | null }>(
+        `select public.kid_fund_paid($1, $2) ->> 'paid_cents' as paid`,
+        [acct, f],
+      );
+      const want =
+        h && h.units.sign() > 0 && h.cost >= 100n
+          ? Q.of(h.cost).div(h.units).round().toString()
+          : null;
+      if (want !== null) holdings++;
+      if (r.paid !== want) differ(name, `${f}: database ${r.paid}, worked out here ${want}`);
+    }
+  record(
+    name,
+    !mismatchCount.has(name) && sales > 0 && holdings > 0,
+    `${sales} sales and ${holdings} holdings at the end`,
   );
 }
 

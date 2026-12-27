@@ -4,7 +4,7 @@
 -- project) must give exactly production's grants. Any table added later without its grants fails
 -- here: add its grants in the migration that creates it, and its row below.
 begin;
-select plan(6);
+select plan(9);
 
 create temp table expected (obj text, grantee text, privilege text);
 insert into expected values
@@ -32,7 +32,7 @@ insert into expected values
   ('badges', 'backup_reader', 'SELECT'),
   ('badges', 'service_role', 'SELECT'),
   ('badges_id_seq', 'backup_reader', 'SELECT'),
-  ('cancellations', 'authenticated', 'SELECT'),
+  -- ('cancellations', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('cancellations', 'backup_reader', 'SELECT'),
   ('cancellations', 'service_role', 'SELECT'),
   ('cancellations_id_seq', 'backup_reader', 'SELECT'),
@@ -110,26 +110,42 @@ insert into expected values
   ('profiles', 'authenticated', 'SELECT'),
   ('profiles', 'backup_reader', 'SELECT'),
   ('profiles', 'service_role', 'SELECT'),
-  ('questions', 'authenticated', 'SELECT'),
+  -- ('questions', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('questions', 'backup_reader', 'SELECT'),
   ('questions', 'service_role', 'SELECT'),
   ('questions_id_seq', 'backup_reader', 'SELECT'),
-  ('rates', 'authenticated', 'SELECT'),
+  -- ('rates', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('rates', 'backup_reader', 'SELECT'),
   ('rates', 'service_role', 'SELECT'),
   ('rates_id_seq', 'backup_reader', 'SELECT'),
-  ('requests', 'authenticated', 'SELECT'),
+  -- ('requests', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('requests', 'backup_reader', 'SELECT'),
   ('requests', 'service_role', 'SELECT'),
   ('requests_id_seq', 'backup_reader', 'SELECT'),
+  ('screen_errors', 'authenticated', 'SELECT'),
+  ('screen_errors', 'backup_reader', 'SELECT'),
+  ('screen_errors', 'service_role', 'SELECT'),
+  ('screen_errors_id_seq', 'backup_reader', 'SELECT'),
   ('sell_reflections', 'authenticated', 'SELECT'),
   ('sell_reflections', 'backup_reader', 'SELECT'),
   ('sell_reflections', 'service_role', 'SELECT'),
-  ('settings', 'authenticated', 'SELECT'),
+  -- ('settings', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('settings', 'backup_reader', 'SELECT'),
   ('settings', 'service_role', 'SELECT'),
   ('settings_id_seq', 'backup_reader', 'SELECT'),
-  ('transactions', 'authenticated', 'SELECT'),
+  ('close_fix_dividend_parts', 'authenticated', 'SELECT'),
+  ('close_fix_dividend_parts', 'backup_reader', 'SELECT'),
+  ('close_fix_dividend_parts', 'service_role', 'SELECT'),
+  ('close_fix_dividend_parts_id_seq', 'backup_reader', 'SELECT'),
+  ('close_fix_lines', 'authenticated', 'SELECT'),
+  ('close_fix_lines', 'backup_reader', 'SELECT'),
+  ('close_fix_lines', 'service_role', 'SELECT'),
+  ('close_fix_lines_id_seq', 'backup_reader', 'SELECT'),
+  ('trade_failures', 'authenticated', 'SELECT'),
+  ('trade_failures', 'backup_reader', 'SELECT'),
+  ('trade_failures', 'service_role', 'SELECT'),
+  ('trade_failures_id_seq', 'backup_reader', 'SELECT'),
+  -- ('transactions', 'authenticated'): a column list since R5, checked in hidden_columns_test.sql.
   ('transactions', 'backup_reader', 'SELECT'),
   ('transactions', 'service_role', 'SELECT'),
   ('transactions_id_seq', 'backup_reader', 'SELECT'),
@@ -187,6 +203,33 @@ select set_eq($$
    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
    where n.nspname = 'public' and (a.grantee = 0 or a.grantee = 'anon'::regrole)
 $$, array['ping'], 'anon can run only ping, and PUBLIC can run nothing');
+
+-- The reconcile check and its pieces, the kept old check included (block 2, M1 (d)), are owner only:
+-- the nightly reaches them only through reconcile(), never directly.
+select is_empty($$
+  select p.oid::regprocedure::text || ' / ' || r.rolname
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   cross join pg_roles r
+   where n.nspname = 'public'
+     and p.proname in ('reconcile_account_core', 'reconcile_account_core_previous', 'dividend_unit_days', 'dividend_unit_days_check')
+     and r.rolname in ('anon', 'authenticated', 'service_role')
+     and has_function_privilege(r.oid, p.oid, 'EXECUTE')
+$$, 'the reconcile check, the kept old check and the unit-days functions are owner only');
+
+-- What only the database owner may run, by hand in the SQL Editor (Dad, 2026-12-26: mark_launched).
+select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public'
+              and p.proname in ('mark_launched', 'prelaunch_reset', 'mark_production', 'after_restore', 'set_backup_login')), 5,
+  'the five owner-only functions are all there');
+select is_empty($$
+  select p.oid::regprocedure::text || ' / ' || r.rolname
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   cross join pg_roles r
+   where n.nspname = 'public'
+     and p.proname in ('mark_launched', 'prelaunch_reset', 'mark_production', 'after_restore', 'set_backup_login')
+     and r.rolname in ('anon', 'authenticated', 'service_role', 'backup_reader')
+     and has_function_privilege(r.oid, p.oid, 'EXECUTE')
+$$, '...and nobody but the owner may run them');
 
 select * from finish();
 rollback;

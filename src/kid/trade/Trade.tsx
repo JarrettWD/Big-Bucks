@@ -18,6 +18,7 @@ import { checkMyBadges } from '../../lib/badgeCheck';
 import { Reflection } from '../learn/Reflection';
 import { supabase } from '../../lib/supabase';
 import { useKid } from '../KidShell';
+import { unitsLine } from '../learn/sellText';
 import {
   dropdownPlaces,
   fromPlaces,
@@ -123,6 +124,8 @@ export default function Trade() {
   // The check, after she pauses typing --------------------------------------------------------
   const [preview, setPreview] = useState<{ key: string; result: Preview } | null>(null);
   const [previewError, setPreviewError] = useState(false);
+  // Block 2, S4: about how many units a sale of this amount sells (database, read-only).
+  const [saleUnits, setSaleUnits] = useState<{ key: string; units: string } | null>(null);
   const previewKey =
     move && !blocked && (!needsAmount || cents !== null)
       ? JSON.stringify([move.kind, move.fundId, move.gicId, cents?.toString() ?? null, sellAll])
@@ -152,6 +155,21 @@ export default function Trade() {
             setPreviewError(Boolean(error));
             if (!error) setPreview({ key: previewKey, result: data as Preview });
           });
+        if (move.kind === 'sell_fund' && !sellAll && cents !== null && accountId)
+          void Promise.resolve(
+            supabase.rpc('kid_sale_units', {
+              p_account_id: accountId,
+              p_fund_id: move.fundId,
+              p_amount_cents: Number(cents),
+            }),
+          ).then(
+            ({ data, error }) => {
+              const u = (data as { units?: string | number } | null)?.units;
+              if (alive && !error && u !== undefined)
+                setSaleUnits({ key: previewKey, units: String(u) });
+            },
+            () => undefined,
+          );
       },
       typed ? PREVIEW_DELAY_MS : 0,
     );
@@ -295,6 +313,15 @@ export default function Trade() {
             amountText={amountText}
             setAmountText={setAmountText}
             amountMessage={parsed.state === 'bad' && needsAmount ? parsed.message : null}
+            unitsText={
+              move?.kind === 'sell_fund' &&
+              !sellAll &&
+              !sellsAll(current) &&
+              saleUnits &&
+              saleUnits.key === previewKey
+                ? unitsLine(saleUnits.units)
+                : null
+            }
             sellAll={sellAll}
             setSellAll={setSellAll}
             term={term}
@@ -363,6 +390,8 @@ function TradeForm(p: {
   amountText: string;
   setAmountText: (s: string) => void;
   amountMessage: string | null;
+  /** Block 2, S4: "That's about 0.17 units at the latest price." (fund sales by amount). */
+  unitsText: string | null;
   sellAll: boolean;
   setSellAll: (b: boolean) => void;
   term: number | null;
@@ -544,6 +573,11 @@ function TradeForm(p: {
               }
             />
           </p>
+          {p.unitsText && (
+            <p className="trade__help" aria-live="polite">
+              {p.unitsText}
+            </p>
+          )}
           {move.kind === 'sell_fund' && (
             <label className="trade__all">
               <input

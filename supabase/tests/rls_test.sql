@@ -4,7 +4,7 @@
 -- parent. All names and ids are made up. Everything runs in one transaction that
 -- is rolled back, so nothing persists.
 begin;
-select plan(46);
+select plan(49);
 
 -- Test helpers --------------------------------------------------------------
 
@@ -167,6 +167,16 @@ begin
     insert into public.notifications (account_id, type, title, body, related_gic_id)
       values (acct, 'gic_maturity', 'Your GIC is ready', 'Choose what happens next.', v_gic);
     insert into public.alerts (kind, account_id, message) values ('test', acct, 'Test alert');
+    -- R1 (review fixes): a trade that couldn't settle (any request does for the table).
+    insert into public.trade_failures (request_id, account_id, fund_id, close_date, error)
+      values (v_req, acct, 'dow', date '2026-10-01', 'Test failure.');
+    -- R2: what a fix of a close gave a trade (any request does for the table).
+    insert into public.close_fix_lines (fund_id, price_date, revision, account_id, request_id, kind, units)
+      values ('dow', date '2026-10-01', 1, acct, v_req, 'buy', 0.5);
+    -- F5: what that fix added to a dividend (any of her lines does for the table).
+    insert into public.close_fix_dividend_parts (close_fix_line_id, dividend_id, cents)
+      values ((select max(l.id) from public.close_fix_lines l where l.account_id = acct),
+              (select min(t.id) from public.transactions t where t.account_id = acct), 1);
     insert into public.parent_actions (done_by, action, account_id, summary)
       values ('00000000-0000-0000-0000-00000000000f', 'approve_request', acct, 'Approved a test deposit.');
     -- Stage 8 B4: her signed agreement and the What's new she has seen.
@@ -254,9 +264,9 @@ select set_eq(
   $$select c.table_name::text from information_schema.columns c
       join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
      where c.table_schema = 'public' and c.column_name = 'account_id' and t.table_type = 'BASE TABLE'$$,
-  array['agreement_signatures', 'alerts', 'badges', 'gic_holdings', 'goals', 'interest_accruals', 'notifications',
-        'parent_actions', 'profiles', 'questions', 'requests', 'sell_reflections', 'transactions', 'whats_new_seen',
-        'wishlist_items', 'wishlist_photos'],
+  array['agreement_signatures', 'alerts', 'badges', 'close_fix_lines', 'gic_holdings', 'goals', 'interest_accruals', 'notifications',
+        'parent_actions', 'profiles', 'questions', 'requests', 'sell_reflections', 'trade_failures', 'transactions',
+        'whats_new_seen', 'wishlist_items', 'wishlist_photos'],
   'the account-scoped tables are the ones this test seeds (update both when adding a table)');
 
 -- 2. Kid A ------------------------------------------------------------------
@@ -279,6 +289,9 @@ select is((select count(*) from public.profiles), 1::bigint, 'kid A sees only he
 select is((select count(*) from public.wishlist_parent_marks), 0::bigint, 'kid A cannot see "Got it" markers, even on her own items');
 select is((select count(*) from public.alerts), 0::bigint, 'kid A cannot see alerts, even about her own account');
 select is((select count(*) from public.parent_actions), 0::bigint, 'kid A cannot see the parent action log, even about her own account');
+select is((select count(*) from public.trade_failures), 0::bigint, 'kid A cannot see stuck-trade records, even her own (R1)');
+select is((select count(*) from public.close_fix_lines), 0::bigint, 'kid A cannot see what fixes of a close gave, even her own (R2)');
+select is((select count(*) from public.close_fix_dividend_parts), 0::bigint, 'kid A cannot see what fixes added to her dividends (F5)');
 select is((select count(*) from public.login_attempts), 0::bigint, 'kid A cannot see login attempts');
 select is((select count(*) from public.job_runs), 0::bigint, 'kid A cannot see job runs');
 select is((select count(*) from public.notes), 1::bigint, 'kid A sees only notes meant for kids');

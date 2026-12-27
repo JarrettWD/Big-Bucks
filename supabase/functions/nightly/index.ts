@@ -7,10 +7,11 @@
 //      missing trading day. A failed call is retried once; nothing is ever guessed.
 //      At most 20 provider calls a day (the database keeps count).
 //   2. Splits: the provider's split list, once a week per fund.
-//   3. Jobs: run_daily through tonight's day (today from 4:30 pm, else yesterday), at most
-//      5 days per call, calling again until done or out of time (the price fix, 2b: each call
-//      has an 8-second limit on production). The next kick carries on.
-//   4. Check: reconcile every day not yet checked, in the same bounded steps.
+//   3. Jobs: run_daily through tonight's day (today from 4:30 pm, else yesterday), ONE day
+//      per call (block 2, M1; it was 5 since the price fix), calling again until done or out
+//      of time: each call has an 8-second limit on production. The next kick carries on.
+//   4. Check: reconcile every day not yet checked, in the same one-day steps. Every call is
+//      timed; past 4 seconds the database raises a "nightly_slow" alert (report_nightly_timing).
 // Since the price fix, a day's close is ready only from 9:00 pm Alberta time: the database
 // doesn't list it as missing before then and refuses it if offered. Each daily call's last
 // 15 days are kept as the provider gave them (record_price_observations) and compared with
@@ -39,6 +40,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import {
   fakeCloses,
   fakeSnapshot,
+  inSteps,
   isHosted,
   keyProblem,
   parseDaily,
@@ -47,6 +49,8 @@ import {
   priceSource,
   providerSymbol,
   sameKey,
+  SLOW_CALL_MS,
+  STEP_DAYS,
   weeklyForBackfill,
   type Close,
   type Fetched,
@@ -79,7 +83,6 @@ const RETRY_MS = 15_000;
 const CALLS_UNTIL_MS = 95_000;
 // Bounded catch-up: no new job or check call past this; the next kick carries on.
 const JOBS_UNTIL_MS = 125_000;
-const STEP_DAYS = 5;
 // The provider's values kept from each daily call (the safety net compares 10 trading days).
 const OBSERVED_DAYS = 15;
 
@@ -298,27 +301,47 @@ async function nightly(db: SupabaseClient, prices: Prices) {
 
   // 3. Jobs, then 4. the check, each in bounded steps.
   const outOfTime = () => Date.now() - prices.started > JOBS_UNTIL_MS;
-  let jobs: Record<string, unknown> = {};
-  let jobCalls = 0;
-  do {
-    jobs = await rpc<Record<string, unknown>>(db, 'run_daily', {
-      p_through: plan.target,
-      p_max_days: STEP_DAYS,
-    });
-    jobCalls++;
-  } while (jobs.more === true && !outOfTime());
+  // Block 2, M1: one day per database call, every call timed.
+  const jobRun = await inSteps(
+    () =>
+      rpc<Record<string, unknown>>(db, 'run_daily', {
+        p_through: plan.target,
+        p_max_days: STEP_DAYS,
+      }),
+    outOfTime,
+  );
+  const jobs = jobRun.last;
+  const jobCalls = jobRun.calls;
   let reconciled: Record<string, unknown> = {};
   const checkedDays: unknown[] = [];
   let checkCalls = 0;
+  let slowestMs = jobRun.slowestMs;
   if (jobs.more !== true) {
-    do {
-      reconciled = await rpc<Record<string, unknown>>(db, 'reconcile_through', {
+    const checkRun = await inSteps(async () => {
+      const r = await rpc<Record<string, unknown>>(db, 'reconcile_through', {
         p_through: plan.target,
         p_max_days: STEP_DAYS,
       });
-      checkedDays.push(...((reconciled.reconciled as unknown[]) ?? []));
-      checkCalls++;
-    } while (reconciled.more === true && !outOfTime());
+      checkedDays.push(...((r.reconciled as unknown[]) ?? []));
+      return r;
+    }, outOfTime);
+    reconciled = checkRun.last;
+    checkCalls = checkRun.calls;
+    slowestMs = Math.max(slowestMs, checkRun.slowestMs);
+  }
+  // Past 4 seconds (half the database's limit), the database raises a "nightly_slow" alert, once
+  // a night, which the morning health check reports. It never changes tonight's result.
+  let timing: string;
+  try {
+    const t = await rpc<{ slow: boolean }>(db, 'report_nightly_timing', {
+      p_date: plan.target,
+      p_slowest_ms: slowestMs,
+      p_calls: jobCalls + checkCalls,
+      p_limit_ms: SLOW_CALL_MS,
+    });
+    timing = t.slow ? 'slow' : 'ok';
+  } catch {
+    timing = 'failed';
   }
   const status = await rpc<Record<string, unknown>>(db, 'nightly_status', { p_date: plan.target });
 
@@ -352,6 +375,8 @@ async function nightly(db: SupabaseClient, prices: Prices) {
       calls: checkCalls,
       more: jobs.more === true || reconciled.more === true,
     },
+    slowest_call_ms: slowestMs,
+    timing,
     done: status.done,
     badges,
   };

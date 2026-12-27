@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { daysBetween } from '../../lib/format';
 import {
   axisDollars,
+  bigMove,
+  earnedDays,
   formatPrice,
+  priceToCent,
   fundFrom,
   fundRanges,
   fundRows,
@@ -17,8 +20,12 @@ import {
   type Ranges,
 } from './graphData';
 import {
-  earnedNote,
+  BIG_DAYS_NOTE,
+  bigMoveWords,
+  BEHIND_NOTE,
+  since,
   earnedSentence,
+  earnedStart,
   flowWords,
   fundChange,
   fundFigures,
@@ -59,9 +66,8 @@ const FUNDS = [
 const OPTIONS = optionList(FUNDS);
 
 describe('options and ranges', () => {
-  it('lists savings, GICs, then the funds in their usual order, each with a pattern', () => {
+  it('lists savings, GICs, then the funds in their usual order', () => {
     expect(OPTIONS.map((o) => o.key)).toEqual(['savings', 'gic', 'dow', 'nasdaq100', 'tsx']);
-    expect(OPTIONS.find((o) => o.key === 'gic')!.dash).not.toBe('');
   });
   it('takes each range start from the database', () => {
     expect(worthFrom(RANGES, '1M')).toBe('2026-10-06');
@@ -73,6 +79,53 @@ describe('options and ranges', () => {
     expect(fundRanges(RANGES, 'dow')).toEqual(['1M', '3M', '6M', 'first']);
     expect(fundRanges(RANGES, 'tsx')).toEqual(['1M', '3M', '6M']);
     expect(fundFrom(RANGES, 'tsx', 'first')).toBeNull();
+  });
+});
+
+describe('Earned', () => {
+  const bal = (balance_date: string, total_cents: number, net_flow_cents: number) => ({
+    balance_date,
+    savings_cents: total_cents,
+    gic_cents: 0,
+    stock_cents: 0,
+    total_cents,
+    net_flow_cents,
+    fund_values: null,
+  });
+  const m = (day: string, net_deposits_cents: number, total_cents: number) => ({
+    day,
+    net_deposits_cents,
+    total_cents,
+    earned_cents: total_cents - net_deposits_cents,
+  });
+  it('starts at $0 with her first deposit, and a deposit or withdrawal doesn’t move it', () => {
+    const { rows } = worthRows(
+      [
+        bal('2026-10-01', 10000, 10000),
+        bal('2026-10-02', 10150, 0),
+        bal('2026-10-03', 15150, 5000),
+        bal('2026-10-04', 13150, -2000),
+        bal('2026-10-05', 12900, 0),
+      ],
+      [
+        m('2026-10-01', 10000, 10000),
+        m('2026-10-02', 10000, 10150),
+        m('2026-10-03', 15000, 15150),
+        m('2026-10-04', 13000, 13150),
+        m('2026-10-05', 13000, 12900),
+      ],
+      OPTIONS,
+    );
+    expect(earnedDays(rows).map((r) => r.earned)).toEqual([0, 150, 150, 150, -100]);
+  });
+  it('says where the line starts when the time shown begins after $0', () => {
+    expect(earnedStart(1234, 'Sep 18')).toBe(
+      'It starts at +$12.34 because that’s what your money had already earned by Sep 18. Pick All to see it from $0.',
+    );
+    expect(earnedStart(-250, 'Sep 18')).toBe(
+      'It starts at −$2.50 because your total worth was less than you put in on Sep 18. Pick All to see it from $0.',
+    );
+    expect(earnedStart(0, 'Sep 18')).toBe('');
   });
 });
 
@@ -99,16 +152,23 @@ describe('total worth rows', () => {
           fund_values: { dow: 25000 },
         },
       ],
+      [
+        { day: '2026-10-01', net_deposits_cents: 100000, total_cents: 100000, earned_cents: 0 },
+        { day: '2026-10-05', net_deposits_cents: 98000, total_cents: 100000, earned_cents: 2000 },
+      ],
       OPTIONS,
     );
     expect(shown.map((o) => o.key)).toEqual(['savings', 'gic', 'dow']);
-    expect(rows[1].plot).toEqual({
-      total: 100000,
+    expect(rows[1]).toEqual({
+      day: '2026-10-05',
+      values: { savings: 65000, gic: 10000, dow: 25000 },
       savings: 65000,
-      gic: 10000,
-      dow: 25000,
-      nasdaq100: 0,
-      tsx: 0,
+      gics: 10000,
+      funds: 25000,
+      total: 100000,
+      putIn: 98000,
+      earned: 2000,
+      flow: 0,
     });
     expect(rows[0].flow).toBe('100000');
   });
@@ -167,17 +227,38 @@ describe('fund rows', () => {
     ],
     change_pct: 10,
     trades: [{ d: '2026-10-05', side: 'buy', price: 400, units: 0.625, amount_cents: 25000 }],
-    notes: [{ d: '2026-10-06', body: 'Big jump today.' }],
+    big_days: [{ d: '2026-10-06', pct: 10 }],
     range_growth_pct: 10,
     range_earned_cents: 2500,
     holding: null,
   };
-  it('puts her trades and the notes on their days', () => {
+  it('puts her trades and the big market days on their days', () => {
     const rows = fundRows(chart);
     expect(rows[0].buy?.amount_cents).toBe(25000);
     expect(rows[0].sell).toBeUndefined();
-    expect(rows[1].note).toBe('Big jump today.');
+    expect(rows[1].move).toBe('10.0');
+    expect(rows[0].move).toBeUndefined();
     expect(rows[1].close).toBe(440);
+  });
+});
+
+describe('big market days', () => {
+  it('keeps the database’s one decimal, from text or a number', () => {
+    expect(bigMove('-6.3')).toBe('-6.3');
+    expect(bigMove(-6.3)).toBe('-6.3');
+    expect(bigMove(2.0)).toBe('2.0');
+    expect(bigMove('3')).toBe('3.0');
+    expect(bigMove(undefined)).toBeUndefined();
+    expect(() => bigMove('6.25')).toThrow();
+  });
+  it('says "▼ down 6.3%" and "▲ up 3.5%"', () => {
+    expect(bigMoveWords('-6.3')).toEqual({ arrow: '▼', up: false, text: 'down 6.3%' });
+    expect(bigMoveWords('3.5')).toEqual({ arrow: '▲', up: true, text: 'up 3.5%' });
+  });
+  it('has the one general note, word for word', () => {
+    expect(BIG_DAYS_NOTE).toBe(
+      'Markets have big days in both directions — sometimes a few in a row. One big day doesn’t tell you what comes next, and over many years markets have usually recovered from drops.',
+    );
   });
 });
 
@@ -187,6 +268,12 @@ describe('formats', () => {
     expect(formatPrice(40.123)).toBe('$40.123');
     expect(formatPrice('1234.5')).toBe('$1,234.50');
     expect(() => formatPrice('-1')).toThrow();
+    // To the cent, for headlines and tooltips: from the text, never through a float.
+    expect(priceToCent('525.238')).toBe('$525.24');
+    expect(priceToCent('1.005')).toBe('$1.01');
+    expect(priceToCent('402.904999')).toBe('$402.90');
+    expect(priceToCent(396)).toBe('$396.00');
+    expect(priceToCent('999.995')).toBe('$1,000.00');
   });
   it('writes a percent with its sign and two decimals', () => {
     expect(signedPct('1.11')).toBe('+1.11%');
@@ -209,15 +296,15 @@ describe('graph wording', () => {
     expect(earnedSentence('-1395')).toBe(
       'Right now your total worth is $13.95 less than you put in. Funds go up and down, so that can change.',
     );
-    expect(earnedNote(1876)).toBe('That’s what your money has made for you. 🎉');
-    expect(earnedNote(-1)).toBe(
+    expect(BEHIND_NOTE).toBe(
       'Right now your total worth is less than you put in. Funds go up and down, so that can change.',
     );
+    expect(since('Sep 18')).toBe('Since Sep 18, the same time as the graph above.');
     expect(earnedSentence(0)).toBe('Your total worth is the same as the money you put in.');
   });
   it('names money in and out', () => {
-    expect(flowWords(5000)).toBe('You put in $50.00');
-    expect(flowWords('-5000')).toBe('You took out $50.00');
+    expect(flowWords(5000)).toBe('You put in $50.00 that day');
+    expect(flowWords('-5000')).toBe('You took out $50.00 that day');
   });
   it("labels the fund's change and her money's change apart, and says why when they differ", () => {
     const c = {

@@ -78,6 +78,9 @@ describe('Fix a close: typing the official close', () => {
     });
     await settle(500);
     expect(screen.getByText('Dow Jones, Nov 20: $480.86 → $481.08')).toBeTruthy();
+    // R2: Yes waits for the close typed again.
+    expect(screen.getByRole('button', { name: TEXT.yes })).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText(TEXT.again), { target: { value: '481.08' } });
     expect(screen.getByRole('button', { name: TEXT.yes })).toHaveProperty('disabled', false);
   });
 
@@ -101,5 +104,96 @@ describe('Fix a close: typing the official close', () => {
       p_date: '2026-11-20',
       p_close: null,
     });
+  });
+});
+
+// R2, Half A (Dad and Moose, Dec 11): the close is typed twice; the database checks they match.
+describe('Fix a close: typing the close twice', () => {
+  async function fill(again: string) {
+    render(
+      <MemoryRouter initialEntries={['/parent/fix-close?fund=dow&date=2026-11-20']}>
+        <FixClose />
+      </MemoryRouter>,
+    );
+    await settle(500);
+    fireEvent.change(screen.getByLabelText(TEXT.official), { target: { value: '$481.08' } });
+    fireEvent.change(screen.getByLabelText(TEXT.source), { target: { value: 'Yahoo' } });
+    await settle(500);
+    expect(screen.getByRole('button', { name: TEXT.yes })).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText(TEXT.again), { target: { value: again } });
+  }
+
+  it('sends both closes as the typed text, never as numbers', async () => {
+    rpc.mockImplementation(async (fn: string, a: { p_close: string | null }) =>
+      fn === 'close_fix_preview'
+        ? { data: preview(a.p_close), error: null }
+        : { data: null, error: null },
+    );
+    await fill('481.08');
+    fireEvent.click(screen.getByRole('button', { name: TEXT.yes }));
+    await settle(10);
+    expect(rpc).toHaveBeenCalledWith('correct_fund_price', {
+      p_fund_id: 'dow',
+      p_date: '2026-11-20',
+      p_close: '481.08',
+      p_close_again: '481.08',
+      p_note: 'Yahoo',
+    });
+    expect(
+      screen.getByText(/^Done\. The Dow Jones close for Nov 20 is now \$481\.08/),
+    ).toBeTruthy();
+    expect((screen.getByLabelText(TEXT.again) as HTMLInputElement).value).toBe('');
+  });
+
+  it('a mismatch shows the database’s plain sentence, and nothing is done', async () => {
+    const words = 'The two closes don’t match, so nothing was saved. Type it again carefully.';
+    rpc.mockImplementation(async (fn: string, a: { p_close: string | null }) =>
+      fn === 'close_fix_preview'
+        ? { data: preview(a.p_close), error: null }
+        : { data: null, error: { message: words } },
+    );
+    await fill('481.80');
+    fireEvent.click(screen.getByRole('button', { name: TEXT.yes }));
+    await settle(10);
+    expect(screen.getByRole('alert').textContent).toBe(words);
+    expect(screen.queryByText(/^Done\./)).toBeNull();
+  });
+
+  it('a second fix says so, and Yes stays on', async () => {
+    const revision =
+      'This is the second fix of this close: it adds only what earlier fixes didn’t.';
+    rpc.mockImplementation(async (_fn: string, a: { p_close: string | null }) => ({
+      data: {
+        ...preview(a.p_close),
+        ...(a.p_close === null ? {} : { revision: 2, revision_words: revision }),
+      },
+      error: null,
+    }));
+    await fill('481.08');
+    expect(screen.getByText(revision)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: TEXT.yes })).toHaveProperty('disabled', false);
+  });
+
+  it('a fix that adds nothing says why, and Yes still stores the close (Dad, Dec 11)', async () => {
+    const nothing =
+      'An earlier fix already gave her more than this one would. A fix can only add, so nothing changes. If the earlier fix was a mistake, ask Buck.';
+    rpc.mockImplementation(async (_fn: string, a: { p_close: string | null }) => ({
+      data: {
+        ...preview(a.p_close),
+        ...(a.p_close === null
+          ? {}
+          : {
+              revision: 3,
+              revision_words: 'This is the third fix of this close.',
+              nothing_words: nothing,
+            }),
+      },
+      error: null,
+    }));
+    await fill('481.08');
+    expect(screen.getByText(nothing)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: TEXT.yes })).toHaveProperty('disabled', false);
   });
 });

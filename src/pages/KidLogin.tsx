@@ -6,7 +6,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { kidLogin, waitWords } from '../auth/kidLogin';
+import { kidLogin, lockedText } from '../auth/kidLogin';
 import { forgetKid, getRememberedKid, rememberKid } from '../auth/remember';
 import './KidLogin.css';
 
@@ -85,7 +85,7 @@ export default function KidLogin() {
       case 'locked': {
         setMessage({
           tone: 'rest',
-          text: `Too many tries in a row, so this login is taking a break. Try again in ${waitWords(r.until)}, or ask Dad for help.`,
+          text: lockedText(r.until),
         });
         return;
       }

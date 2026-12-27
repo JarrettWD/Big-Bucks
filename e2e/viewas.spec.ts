@@ -63,7 +63,7 @@ test('View as Robin: the banner, her real Home, and every action switched off', 
   await expect(page.getByText('Hi, Robin!')).toBeVisible();
   await expect(page.locator('.hero__amount')).toHaveText(formatCents(worth));
 
-  // Only Home and Graphs: Buy / Sell and the Wish List are hers to use.
+  // Only Home and Graphs (and What if?, when it's on): Buy / Sell and the Wish List are hers to use.
   const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
   await expect(tabs).toHaveText([/Home/, /Graphs/]);
 
@@ -126,12 +126,12 @@ test('her Graphs show what she sees', async ({ page }) => {
   await viewRobin(page);
   await page.getByRole('link', { name: 'Graphs' }).click();
   await page.getByRole('tab', { name: /Mix/ }).click();
-  const shown = page.locator('.mix');
+  const shown = page.locator('.ch-donut');
   for (const m of mix)
     await expect(shown.locator('li', { hasText: m.name })).toContainText(`${m.mix_pct}%`);
   await page.getByRole('tab', { name: /Funds/ }).click();
   await page.getByRole('button', { name: 'Nasdaq-100' }).click();
-  await expect(page.locator('.notes-list')).toBeVisible();
+  await expect(page.locator('.bigdays-list')).toBeVisible();
 });
 
 test("the database refuses every one of her actions from Dad's session, and she can't use parent_view", async ({

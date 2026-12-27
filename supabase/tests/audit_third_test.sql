@@ -131,7 +131,9 @@ select is((select count(*)::int from auth.sessions where user_id = tests.user_of
 select is(public.login_precheck('kid_b', '192.0.2.2') -> 'locked_until', 'null'::jsonb, 'her lockout is cleared');
 select is((public.login_precheck('kid_b') ->> 'reset_pending')::boolean, false, 'and Dad''s pending reset is ended');
 
--- Lockouts escalate over a week, and the open alert shows the latest -----------------------------
+-- Lockouts escalate within a day, and the open alert shows the latest ----------------------------
+-- R4 (review fixes, Moose, 2026-12-08): 15 minutes, then an hour within 24 hours, never longer
+-- (before: an hour, then 24 hours, looking back a week).
 
 select tests.clock('2026-10-06 09:00');
 select tests.nobody();
@@ -144,12 +146,12 @@ select tests.lock_kid_c();                 -- 15 minutes
 select tests.clock('2026-10-06 09:20');
 select tests.lock_kid_c();                 -- 1 hour
 select tests.clock('2026-10-06 10:30');
-select is(tests.lock_kid_c(), '2026-10-07 10:30-06'::timestamptz, 'the third lock in a week lasts 24 hours');
+select is(tests.lock_kid_c(), '2026-10-06 11:30-06'::timestamptz, 'the third lock in a day lasts an hour, never 24 hours (R4)');
 select tests.clock('2026-10-08 12:00');
-select is(tests.lock_kid_c(), '2026-10-09 12:00-06'::timestamptz,
-  'the next one, two days later, is 24 hours again (before: it started over at 15 minutes)');
+select is(tests.lock_kid_c(), '2026-10-08 12:15-06'::timestamptz,
+  'the next one, two days later, starts over at 15 minutes (it looks back 24 hours: R4)');
 select is((select message from public.alerts where kind = 'lockout' and resolved_at is null and details ->> 'username' = 'kid_c'),
-  'kid_c''s login is locked for 24 hours on one device after 5 wrong PINs in a row.',
+  'kid_c''s login is locked for 15 minutes on one device after 5 wrong PINs in a row.',
   'the one open alert always says how long the latest lock lasts');
 
 -- Settings → Logins: a code that ran out --------------------------------------------------------

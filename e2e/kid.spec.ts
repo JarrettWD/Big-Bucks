@@ -82,7 +82,7 @@ test('5 wrong PINs in a row lock the login for 15 minutes, even for the right PI
   );
   await typePin(page, wrong);
   await expect(page.getByRole('alert')).toHaveText(
-    /^Too many tries in a row, so this login is taking a break\. Try again in 15 minutes, or ask Dad for help\.$/,
+    /^Too many tries in a row, so this login is taking a break\. Try again in 15 minutes, or ask Mom or Dad for help\.$/,
   );
   await typePin(page, lockoutKid.pin);
   await expect(page.getByRole('alert')).toContainText('taking a break');

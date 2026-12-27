@@ -267,3 +267,43 @@
 .home.home--basic > * {
   grid-area: auto;
 }
+
+/* Block 2, S4: the reasons to tap on "Why did you sell?", each a full-width, easy target. */
+.reflect__reasons {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.reflect__legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+.reflect__reason {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0.4rem 0.75rem;
+  border: 2px solid var(--bb-outline);
+  border-radius: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.reflect__reason:has(input:checked) {
+  border-color: var(--bb-purple);
+  background: var(--bb-purple-soft);
+}
+.reflect__reason input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--bb-purple);
+}
+.reflect__words {
+  font-weight: 600;
+}

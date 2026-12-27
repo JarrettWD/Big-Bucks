@@ -52,7 +52,7 @@ Each notice has a title and a body.
 
 - **GIC matured**
   - Title: Your GIC is ready!
-  - Body: Your {term} GIC finished and earned {interest}, so you now have {total}. Choose what happens next by {last day to choose}: renew it, pick a new term, or move it to savings. Until you choose, it earns the savings rate. (Still "finished": this notice is written by the nightly maturity job, a money function, so it waits for Dad's decision.)
+  - Body (block 2, M2: "matured" from Jan 2, 2027; earlier notices keep "finished"; in the bell, "matured" has the **?** for Matures): Your {term} GIC matured and earned {interest}, so you now have {total}. Choose what happens next by {last day to choose}: renew it, pick a new term, or move it to savings. Until you choose, it earns the savings rate. (Still "finished": this notice is written by the nightly maturity job, a money function, so it waits for Dad's decision.)
 - **No choice in her 7 days** (her last day to choose is later if the nightly run was late: pre-launch audit)
   - Title: Your GIC money is in savings
   - Body: You didn't choose by {last day to choose}, so your {amount} moved to savings, where it's safe and still earning interest.
@@ -171,9 +171,9 @@ Shown when she tries something the house rules don't allow. Nothing happens, and
 
 - Only a kid's account can do this.
 - **The agreement isn't fully signed** (pre-launch audit, 2026-10-08; withdrawals, fund trades, buying or breaking a GIC, finishing onboarding):
-  - Not signed yet: Sign your Big Bucks agreement with Dad first. (These refusals become "with Mom or Dad" in block 2, Jan 2: they sit in `require_agreement`, which guards money moves, so they don't change before the freeze. Onboarding's own step refusal already says "Sign your Big Bucks agreement with Mom or Dad first.")
+  - Not signed yet: Sign your Big Bucks agreement with Mom or Dad first. (Block 2, M4, from Jan 2; until then "with Dad". Onboarding's own step refusal already said "with Mom or Dad".)
   - A new version (only new deposits wait; everything else keeps working under the version they both signed: Dad, 2026-10-08):
-    - She hasn't signed it yet: Dad changed the house rules. Read your new agreement and sign it with Dad. New deposits wait until you have both signed.
+    - She hasn't signed it yet: Dad changed the house rules. Read your new agreement and sign it with Mom or Dad. New deposits wait until you have both signed. (Block 2, from Jan 2; until then "sign it with Dad".)
     - She has, Dad hasn't yet: You signed the new agreement! New deposits wait until Dad signs it too.
   - Her first agreement, before Dad signs, a second deposit: Your first deposit is already waiting for Dad.
   - **Her Home banner** while a new version waits: "Dad changed the house rules. Read your new agreement with Mom or Dad and sign it. New deposits wait until you have both signed. Everything else works like before." · **Read it**; after she signs: "You signed the new agreement! New deposits wait until Dad signs it too."
@@ -184,7 +184,7 @@ Shown when she tries something the house rules don't allow. Nothing happens, and
 
 ### Deposits
 
-- **Before she has signed her agreement** (stage 8 B4): Before you can put money in, sign your Big Bucks agreement with Dad.
+- **Before she has signed her agreement** (stage 8 B4; block 2, M4 from Jan 2): Before you can put money in, sign your Big Bucks agreement with Mom or Dad.
 
 - The smallest deposit is $5.00.
 - That's over your deposit limit. You can put in up to {room left} more.
@@ -279,9 +279,9 @@ Shown when she tries something the house rules don't allow. Nothing happens, and
 - **Fund buy:** Bought {units} units of {fund} at {price} each.
 - **Split:** {new}-for-{old} split: your {units before} units became {units after}. Each unit is worth less, so your holding is worth the same.
 
-## 5. Market-move notes (on the Graphs tab)
+## 5. Market-move notes (no longer shown to the girls)
 
-Shown on a day a fund's close moves more than 2%. Dad can change the standard wording below from **Settings → Market-move notes** (used for new notes from the day he picks), and reword any note already written; each change is logged. Edits made in the app aren't copied back here.
+**Replaced by big market days** (block 2, S1, Dad 2026-11-16): since then the Graphs tab works each big day out live from the stored closes, under one general note (§10). The nightly still writes these note rows with the standard wording below, but they aren't shown, and **Settings → Market-move notes** is gone.
 
 - **Big drop:** Big drop today. This happens a few times a year. Long-term, markets have recovered.
 - **Big jump:** Big jump today. Markets go up and down, and one great day doesn't mean the next will be.
@@ -296,7 +296,7 @@ These come from the app's screens (`src/`), not the database, so wording edits h
 - **After that (her username is remembered on the device):** Hi, {her name}! · Enter your PIN · Not you?
 - **Wrong PIN:** That PIN didn't match. Try again.
 - **Wrong PIN, 2 or 1 tries left:** That PIN didn't match. {2 more tries / 1 more try} before a break.
-- **Locked (5 wrong PINs in a row on her device, or 20 in a day from any devices):** Too many tries in a row, so this login is taking a break. Try again in {N minutes, up to 90; then N hours}, or ask Dad for help. (A lock lasts 15 minutes; a second within a day, an hour; a third, 24 hours.)
+- **Locked (5 wrong PINs in a row on her device, or 20 in a day from any devices):** Too many tries in a row, so this login is taking a break. Try again in {N minutes, up to 90; then N hours}, or ask Mom or Dad for help. ("Mom or Dad": Dad, 2026-12-03.) (A lock lasts 15 minutes; a second within a day, an hour; a third, 24 hours.)
 - **Dad reset her PIN** (she typed his code): Dad reset your PIN. Choose a new 6-digit PIN. · Your new PIN · Type your new PIN again
   - The two don't match: Those didn't match. Choose your new PIN again.
   - Her new PIN is Dad's code: Choose a new PIN that isn't Dad's code.
@@ -340,6 +340,11 @@ From the app's screens (`src/kid/home/`, `src/kid/GicChoice.tsx`, `src/kid/Histo
 ### Home
 
 - **Total worth** · Watch your bucks grow.
+  - **"Why save? Why invest?"** (block 2, S2; approved by Dad 2026-11-14): the Total worth **?** ends with a link, **Why save? Why invest? →**, that opens four cards, one at a time: each card's title and words, then **Next** (or **Done** on the last). Each card is a glossary entry, so Dad rewords it in Settings → **?** explanations (at most 400 letters); a blank line starts a new paragraph. The link hides if any card is missing.
+    1. **Why save?** Saving means keeping some of your money for later instead of spending it all now. It helps you reach something bigger, like a wish on your Wish List. It also gives you a cushion for surprises, like a broken bike or a gift you forgot.
+    2. **Why does interest help?** When your money is in savings or a GIC, the bank pays you a little extra for keeping it there. (In Big Bucks, that's Mom and Dad.) That's interest: your money earning money. The longer you leave it, the more it earns, and later your interest earns interest too.
+    3. **Why do rising prices matter?** Most things cost a little more each year. That's called inflation. Money that just sits still buys a bit less every year. Money that grows at least as fast as prices keeps up.
+    4. **Why do funds go up and down?** A stock fund owns tiny pieces of many real companies. Its price changes every day, and it can drop, sometimes a lot. Over many years, funds like these have usually grown more than savings, but nobody knows what will happen next. That's why fund money is money you can leave alone for a long time. Then, as its own paragraph: You choose your mix. There's no single right answer, just trade-offs.
 - **"Your GIC grew!" card:** Your {term} GIC earned {interest}, so you now have {total}. Choose what happens next by {last day to choose}. · **Choose what's next**
 - **Her days to choose are over** (block 1, item 4; Dad 2026-11-24): from the midnight after her last day to choose until the evening run, the card stays, calm, with the button greyed out: ⏰ **Time's up for this GIC.** Your {total} goes into your savings tonight. · **Choose what's next** (greyed out). The database says when (`gic_positions.choice_over`), never the phone's clock.
 - **Notices:** the newest unread notice, with **Got it**; under it, "1 more new notice" or "{n} more new notices". GIC "ready" notices aren't repeated here, because a waiting GIC has its own card.
@@ -518,6 +523,7 @@ Each line ends with "· asked {date}". With nothing waiting: Nothing waiting rig
   - Asked to put in {amount} · This request ran out of time. It will be cancelled tonight.
   - The run expires requests once each evening, so one that runs out after tonight's run says **tomorrow evening** instead of tonight (the database says which: `cancels_tonight`).
   - **Dad's Approvals** (parent only), Approve and Decline greyed out: Ran out of time on {date and time}. It will be cancelled tonight, and the {amount} she had on hold goes back to her then. (A deposit: Ran out of time on {date and time}. It will be cancelled tonight.) The same "tomorrow evening" rule. Until Nov 2026: "This has expired. Tonight's run releases it, and she's told why."
+  - **The database refuses a late Decline** (block 2, M3, from Jan 2), as it already refused a late Approve, with the same words: This request ran out of time on {date and time} (after {n} days), so it has expired. She can make a new one. The request stays waiting and its hold stays on until the evening run expires it.
 - Buying {fund}: {amount} · Waiting for today's 3:00 pm close (Nov 9) · asked Nov 6
 - Selling {fund}: {amount} or all of it · the same waiting line (see §7, History lines)
 
@@ -560,14 +566,14 @@ From the app's screens (`src/kid/notices/`, `src/kid/home/ActivityList.tsx`, `sr
 
 ## 10. Graphs (stage 7)
 
-From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code change. The market-move notes themselves are §5; the database's own errors are §2, "Graphs". The two new **?** words, **Growth** and **Money earned**, are in the glossary.
+From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code change. Big market days are worked out live (below); the old market-move notes are §5; the database's own errors are §2, "Graphs". The two new **?** words, **Growth** and **Money earned**, are in the glossary.
 
 ### Every graph
 
-- **Graphs** · tabs: **Total worth** · **Growth** · **Money in** · **Mix** · **GICs** · **Funds**
+- **Graphs** · tabs, in one row (Dad, 2026-12-18): **Total worth** · **Mix** · **GICs** · **Funds**. The simpler view: **Total worth** · **Mix**. Old links to Growth or Money in open Total worth.
 - **Words to know:** each word with its **?** beside it.
 - **Time range:** **1M** · **3M** · **6M** · **1Y** · **All** · **Since I bought** (screen readers hear "1 month", "3 months", "6 months", "1 year", "All of it", "Since your first buy")
-- **Show in:** **$** · **%** (screen readers hear "Dollars" and "Percent"). Only on Growth and Funds.
+- **Show in:** **$** · **%** (screen readers hear "Dollars" and "Percent"). Only on How each option grew and Funds.
 - **Show as a table** · **Hide the table** (newest day first)
 - **Loading:** Loading the graph…
 - **If it can't load:** Big Bucks couldn't load this graph just now. Please try again in a minute. · **Try again**
@@ -576,37 +582,39 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
 
 ### Total worth over time
 
-- How your savings, GICs and funds add up to your total worth.
-- **Words to know:** Total worth
-- The key: each option, with what it's worth today.
+Redrawn for Dad, 2026-12-18: her total worth next to what she's put in (it was five stacked layers).
+
+- Your total worth, next to the money you've put in (minus what you've taken out). The gap between them is what your money earned.
+- **Words to know:** Total worth · You put in · Money earned. "You put in" opens the glossary's "Net deposits" under the name this screen uses (Dad, 2026-12-18); Settings → ? explanations still lists it as Net deposits.
+- **Above the chart:** **Worth now** {amount} · **You put in** {amount} · **Your money earned** {amount, signed} (green when up; calm purple when down, never red). When it's down: Right now your total worth is less than you put in. Funds go up and down, so that can change.
+- **When she's ahead**, under "Your money earned": That's what your money has made for you. 🎉
+- **The switch:** **Worth** · **Earned** (screen readers hear the group as "Which line?"). Worth is the graph as it opens.
+- **On Earned** (what her money earned, worth minus put in, around a $0 line; the same purple above and below it, never red): Only what your money earned. Putting money in or taking it out doesn't move this line.
+  - **When the time shown doesn't begin at $0:** It starts at {amount, signed} because that's what your money had already earned by {date}. Pick All to see it from $0. / It starts at {amount, signed} because your total worth was less than you put in on {date}. Pick All to see it from $0.
+  - **Tooltip:** Your money earned · Total worth · You put in, and on a day money moved, the same line as on Worth.
+- The key: **Total worth** (purple line) · **You put in** (grey line) · **Your money earned** (the tinted gap) · **Below what you put in** (grey stripes, only when her total worth was below what she put in at some point in the time shown).
 - **Money in** (a filled dot) · **Money out** (a hollow dot) · A dot marks a day you put money in or took it out, so new money isn't mistaken for growth.
-- **Tooltip and table:** each option, **Total**, and on a day money moved: You put in {amount} / You took out {amount}.
+- **Tooltip:** Total worth · You put in · Your money earned · Savings · GICs · Funds (each kind she's had in the time shown), and on a day money moved: You put in {amount} that day / You took out {amount} that day.
+- **Table:** Day · Total · You put in · Earned · each option · Money in or out
+- **For screen readers, on the graph:** Total worth over time: {amount} today. Then: So far, your money has earned {amount}. 🎉 / Right now your total worth is {amount} less than you put in. Funds go up and down, so that can change. / Your total worth is the same as the money you put in.
 
-### Growth by option
+### How each option grew (a second card on Total worth, detailed view only)
 
+It shares Total worth's time buttons.
+
+- **Above the graph:** Since {date}, the same time as the graph above.
 - How much each option grew by itself. Money you put in or take out doesn't count, only what it earned.
 - **Words to know:** Growth · Risk
 - The key: each option with its growth, like **+1.11%** (or in dollars, **+$4.50**).
-- The same dots as Total worth, on the line where the money moved. **Tooltip:** {option} · You put in {amount}
+- The same dots as Total worth, on the line where the money moved. **Tooltip:** {option} · You put in {amount} that day
 - **When she has savings:** Savings interest arrives on the 1st of each month, so the savings line steps up a little then.
 - Savings grows slow and steady, GICs grow in a step when they're ready, and funds bounce up and down.
-
-### Money in vs money earned
-
-- Money in is everything you've put in, minus what you've taken out. The gap up to your total worth is what your money earned.
-- **Words to know:** Net deposits · Money earned
-- Above the graph, big: **Money earned so far** · **{amount}** (like +$21.64, or −$13.95)
-- Under it:
-  - **When she's earned money:** That's what your money has made for you. 🎉
-  - **When she's behind:** Right now your total worth is less than you put in. Funds go up and down, so that can change.
-  - **When it's level:** Your total worth is the same as the money you put in.
-- **For screen readers, on the graph:** So far, your money has earned {amount}. 🎉 / Right now your total worth is {amount} less than you put in. Funds go up and down, so that can change. / Your total worth is the same as the money you put in.
-- The key: **Total worth** {amount} · **Money in** {amount}. **Table:** Day · Money in · Total worth · Earned
 
 ### My mix today
 
 - Where your money is today.
 - **Words to know:** Diversification
+- In the middle of the ring: **Total** {amount}, or the option she points at or taps and its amount.
 - The key: {option} **{percent}%** · {amount} (whole percents that add up to exactly 100)
 - Spreading your money out is called diversification: one bad day doesn't hurt as much.
 - **With everything in one place:** All your money is in {option} right now.
@@ -634,13 +642,18 @@ From the app's screens (`src/kid/graphs/graphText.ts`), so edits are a code chan
     - Fund down, money up: These point different ways because of timing: you had more money in the {fund} on its up days than on its down days. When you buy matters, not just what you buy.
   - **Since I bought:** **Worth now** {value} · **You paid** {cost} · **Your money's change** {gain} ({percent}) · or: You don't own any {fund} right now.
 - **The whole fund:** Over the whole time shown, the {fund} went up {percent}. / …went down {percent}. / …didn't change.
-- The marks: ▲ **You bought** · ▼ **You sold** · ◆ **Big market days**
+- **Above the chart, big** (Dad, 2026-12-18): the latest price (to the cent, as in the pop-up; every decimal is in the table) · ▲ or ▼ {the fund's change} over the time shown.
+- The marks: ▲ **You bought** · ▼ **You sold** · ◇ **Big market days** · a dashed line: **What you paid for one unit, on average**
+- **On the dashed line** (Dad, 2026-12-18): You paid {amount} a unit. At the right end of the line on a tablet or computer; beside it on a phone. Only with **$**, and only for a fund she holds that cost her $1.00 or more. It's the same average a sale uses for "Those units cost you {their cost}" (`kid_fund_paid`).
 - Her trades: {date} · You bought {amount} at {price} / You sold {amount} at {price}
   - **After "Fix a close" added units or money** (Stage 12 block 1, Dad 2026-11-16): the fixed close and what the fix gave her, then "· price fixed **?**". Example: "You bought $10.00 at $523.33 · price fixed". A fixed sale of everything shows the money the fix added (not its interest).
   - **After a fix that changed nothing for her** (the old close was in her favour): the price she got, then "· price fixed, you kept the better price **?**". Example: "You sold $20.00 at $650.10 · price fixed, you kept the better price".
   - The **?** (glossary "Price fixed", editable in Settings → ? explanations): "The price Big Bucks first used for this day was wrong. Mom and Dad fixed it, and you got everything you were owed. Your notice has the details."
   - The graph's pop-up and the table's "You" column say the same, without the **?**.
-- **Big market days:** {date} · {the market-move note}
+- **Big market days** (block 2, S1, Dad 2026-11-16): a day a fund's close moved more than 2% from the stored close before it, worked out live from the stored closes (so a fixed close fixes its big day). A weekly backfill close never counts, and a split counts in after-split terms, so it's never a big day.
+  - Under the heading, once: "Markets have big days in both directions — sometimes a few in a row. One big day doesn't tell you what comes next, and over many years markets have usually recovered from drops."
+  - Then one line per day: {date} · ▼ down {n}% / ▲ up {n}%, to one decimal, the arrow and words in the calm down / up colours. Example: "Nov 5 · ▼ down 6.3%".
+  - The graph's ◆ pop-up says the same ("▼ down 6.3%"), and the table's Change column adds it: "+4.20% · ▼ down 6.3%".
 - Buying low and selling high is hard to time. Nobody knows tomorrow's price.
 - **Table:** Day · Unit price · Change · You
 
@@ -733,7 +746,7 @@ One card at a time, and every card is part of onboarding (there is no skip). **B
 
 This is **version 2** (Dad, 2026-11-27; `20261128000000_agreement_v2.sql`), the one the girls sign at launch. "Mom or Dad" wherever it's about reading, talking or asking; "Dad" only where it's something only his parent sign-in can do. Version 1 stays in the database exactly as signed: its intro and sign line said "with Dad" ("When you both agree, you each sign."), rule 2 ended at "grow past {cap}.", rule 8 said "When a GIC finishes", and rule 14 said "tell Dad."
 
-- **Title:** Your Big Bucks agreement (version 2)
+- **Title:** Your Big Bucks agreement (block 2, N1: "(version N)" only when she re-signs a changed agreement, never on her first one, so the girls' first agreement at launch has no version in its title)
 - **Intro:** These are the house rules. Read them with Mom or Dad, and ask about anything that doesn't make sense. When you agree, you sign, and then Dad signs too. A copy stays in your history.
 - **The rules:**
   1. 💵 **The money is real.** Dad keeps the cash, and Big Bucks keeps track of every cent he owes you.
@@ -763,7 +776,7 @@ This is **version 2** (Dad, 2026-11-27; `20261128000000_agreement_v2.sql`), the 
   - Title: Your agreement is signed!
   - Body: Dad signed it too. You can read it any time in your history.
 - **History line:** Your Big Bucks agreement · signed {her date}, Dad signed {Dad's date}
-  - From the second version on: Your Big Bucks agreement (version {n}) · signed {her date}, Dad signed {Dad's date}
+  - A re-signed agreement (block 2, N1: not her first, whatever its number): Your Big Bucks agreement (version {n}) · signed {her date}, Dad signed {Dad's date}. Dad's own lines (Approvals, his log) keep the version number.
   - Opened, it shows the rules exactly as they were when she signed, numbers included, with both dates. Under them: Numbers like your deposit cap can change after you sign. When one does, you get a notice in the bell.
 
 ### When the house rules change (a new version to sign)
@@ -1004,8 +1017,8 @@ The last line is added only when "Make it yours" is on for her.
 ### What's new cards (the bell too)
 
 - **What will it buy? 💡**: Prices slowly go up over time. That's called inflation. · Turn on "What will it buy?" on Home to see what your money will buy later. · **Show me** opens Home.
-- **What if? 🤔**: See what would have happened if all your money had gone into just one place. · It's a look back, not a scorecard. · **Show me** opens Graphs → What if?
-- **Compare the markets 🌎**: See how the three funds did over the same time. · Different markets go up and down differently. · **Show me** opens Graphs → Markets.
+- **What if? 🤔**: See what would have happened if all your money had gone into just one place. · It's a look back, not a scorecard. · **Show me** opens What if?
+- **Compare the markets 🌎**: See how the three funds did over the same time. · Different markets go up and down differently. · **Show me** opens Graphs → Funds, at Compare the markets.
 - **Why did you sell? ✏️**: After you sell part of a fund, you can write down why. · Later, you can look back and see what you were thinking.
 - **Your monthly statement 📄**: Each month, see where your money started, what came in and went out, what it earned, and where it ended. · **Show me** opens Statements.
 - **A simpler view 👀**: Like big numbers and fewer graphs? Tap "Simpler view" at the bottom of Home. · You can switch back any time. · **Show me** opens Home.
@@ -1014,7 +1027,7 @@ The last line is added only when "Make it yours" is on for her.
 
 - **At the bottom of Home:** 👀 Simpler view (in detailed) · 🔎 More detail (in basic). Under "Simpler view": Big numbers and fewer graphs. You can switch back any time.
 - **Basic Home:** Total worth (very large) · Your money: 🐷 Savings · 🔒 GICs · 📈 Stock funds, each with its amount · Recent activity (3 lines) and See all.
-- **Basic Graphs:** Total worth, Mix, Money in, and What if? (when on).
+- **Basic Graphs:** Total worth, Mix, Money in, (What if? has its own tab, when on).
 
 ### Will my money buy as much next year? (detailed only)
 
@@ -1038,7 +1051,9 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
   - With nothing at all yet ($0.00), the general note instead: Prices usually go up a little each year (about {inflation} right now), so the same money buys a bit less later. That's normal. It's one reason people use GICs and funds too.
 - **? Inflation:** the existing glossary entry (since stage 1): Prices slowly going up over time. If things cost 2% more next year, your money needs to grow at least 2% just to buy the same stuff.
 
-### What if? (Graphs)
+### What if? (its own tab at the bottom since Dad, 2026-12-18; it was on Graphs)
+
+- **Tab:** 🤔 **What if?**, after Graphs, only while its switch is on. **Title:** What if? 🤔 · **Words to know:** Savings account · GIC · Stock fund
 
 - **Intro:** Here's what would have happened if all the money you put in had gone into just one place.
 - **Rows:** What you have · All in savings · All in 1-year GICs · All in the Nasdaq-100 fund (QQQ), each with its amount.
@@ -1054,7 +1069,7 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
   - Interest counts when it would really be paid, just like your real money.
 - **Never:** "you lost", "you could have", "wrong", "mistake" (a test checks).
 
-### Compare the markets (Graphs, detailed only)
+### Compare the markets (at the bottom of Graphs → Funds, detailed only)
 
 - **Intro:** Same time, different markets. Each fund follows a different group of companies.
 - **Ranges:** 1M · 3M · 1Y · 2Y · Since you started
@@ -1064,11 +1079,21 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
 
 - **Title:** Why did you sell? ✏️
 - **Under it:** Mom and Dad can see this. You can skip this.
-- **Box:** her words, at most 300 letters, with "{n} letters left".
+- **Reasons to tap** (block 2, S4; Dad 2026-11-03), under "Tap the one that fits best:", one at most: It went up a lot, and I wanted to keep the gain · I was worried it would go down · I want the money for something · I want to try a different fund or a GIC · Something else…
+- **Box:** "In your own words (if you like)", her words, at most 300 letters, with "{n} letters left". A reason, her words, or both.
 - **Buttons:** Save · Skip
 - **Saved:** Saved. You can find it in your history.
-- **From the database:** Type why, or tap Skip. · Keep it to 300 letters or fewer. · You already said why you sold.
-- **In her history, on that sale's line:** Why I sold: {her words}
+- **From the database:** Tap a reason or type why, or tap Skip. · Tap one of the reasons, or type why. · Keep it to 300 letters or fewer. · You already said why you sold. (The app live before Jan 2 still gets "Type why, or tap Skip." for an empty box.)
+- **In her history, on that sale's line** (and Dad's View as): You sold because: {reason} ("Something else" without the dots), then Why I sold: {her words}.
+
+### Selling, the learning lines (block 2, S4; Dad 2026-11-03)
+
+All read-only, worked out by the database; settle_trades and the "sale is done" notice are unchanged.
+
+- **Under the amount, on a fund sale by amount** (`kid_sale_units`, the same round-down rule as a sale settles; shown to two decimals, rounded down): That's about {units} units at the latest price. · A tiny sale: That's less than 0.01 units at the latest price. Not shown for "Sell all of it" or when the amount sells everything.
+- **On her history line after a sale settles** (`kid_sale_results`, from her two ledger lines): You sold for {money in}. Those units cost you {their cost}, so you lost {difference}. · …so you made {difference}. · …so you broke even. Differences under a dollar in ¢ ("11¢"), whole dollars without cents. Example, request #32: "You sold for $10.00. Those units cost you $10.11, so you lost 11¢."
+- **When the price fell and a dollar sale sold everything** (from settle_trades' ledger note), above that line: The price fell before the close, so your {amount asked} needed more units than you had. You sold all of them, and {money in} went into your savings.
+- **A sale whose close was later fixed** shows neither line (its Graphs label explains the fix).
 
 ### Statements
 
@@ -1091,11 +1116,14 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
 - **Title:** Fix a close
 - **Intro:** Use this when a stored close doesn't match the official one (for example Yahoo Finance's daily history for the fund). Anything that used the wrong close is fixed in her favour, never against her: a buy gets its missing units, a sale its missing money with the interest it would have earned. Each girl gets a notice.
 - **Which close:** Fund (Dow Jones (DIA) · Nasdaq-100 (QQQ) · TSX (XIC)) · Day of the close · "Choose the fund and day to see the stored close." · Stored close for {date}: {close} (fetched {moment}) (", not final yet" when it isn't)
-- **The right close** (its section): **The official close** "Type it exactly as published, for example 647.05." (A typing slip, or more than 2 decimals: "That doesn't look like a price. Type numbers only, with at most 2 after the dot, for example 647.05.") Prices on this screen show to the cent ($518.92). · **Where it comes from:** "For example "Yahoo Finance daily history, checked Nov 21". It goes in the log."
+- **The right close** (its section): **The official close** "Type it exactly as published, for example 647.05." (A typing slip, or more than 2 decimals: "That doesn't look like a price. Type numbers only, with at most 2 after the dot, for example 647.05.") Prices on this screen show to the cent ($518.92). · **Type the close again** "The same close, typed a second time, so a slip can't change it." (R2, Dec 11: Yes waits for it.) · **Where it comes from:** "For example "Yahoo Finance daily history, checked Nov 21". It goes in the log."
 - **What changes:** {fund}, {date}: {stored} → {official}, then one line per trade or dividend that used it: {name}'s buy: Adds {units} units, worth about 2¢. · {name}'s sale: Puts back {units} units, worth less than 1¢. · {name}'s sale: Adds 6¢ (5¢ missing, plus 1¢ of interest). · {name}'s dividend: Adds 2¢ (1¢ missing, plus 1¢ of interest). · {name}'s buy: No change: this one was in her favour. With none: "No trade or dividend used this close, so only the stored close changes." The same close again: "That's the close already stored."
 - **Button:** Yes, fix the close (Fixing…) · **Done:** Done. The {fund} close for {date} is now {close}, and everything that used it is fixed. It's in your log.
 - **Dad's log:** Fixed the {fund} close for {date}: {old} → {new}. 1 trade corrected; 1 dividend corrected; 1 left as it was: no change (in her favour).
 - **Refusals:** That's the close already stored, and it's already final. · Say where the right close comes from, so the fix explains itself. · The {fund} close for {date} is confirmed at 9:00 pm Alberta time, so wait until then to fix it.
+  - **R2, Half A (Dec 11):** Type the close again, so a slip can't change it. · The two closes don't match, so nothing was saved. Type it again carefully. · Anything unexpected: This fix couldn't be saved. Nothing changed. Ask Buck. (The {fund} fund, {date}.)
+  - **Fable review 3, F6 (Dec 12):** from inside a fix, only the refusals written for Dad keep their words (today one: The {fund} fund split after {date}, so this fix needs working out by hand. Ask Buck.). Anything else, even a refusal written for Buck, comes back as "This fix couldn't be saved. Nothing changed. Ask Buck. (The {fund} fund, {date}.)", with the database's words kept for Buck.
+- **A second (or later) fix of a close (R2 Half B, Dec 11):** under "What changes": This is the second fix of this close: it adds only what earlier fixes didn't. (third, fourth…) · a line that adds nothing because of an earlier fix: {name}'s buy: No change: an earlier fix already gave her more. · when every line is like that: An earlier fix already gave her more than this one would. A fix can only add, so nothing changes. If the earlier fix was a mistake, ask Buck. (Yes still stores the corrected close.) · **Dad's log:** Fixed the {fund} close for {date}: {old} → {new}. (Fix 2 of this close.) 1 trade corrected. · or: … 1 left as it was: no change to her units (an earlier fix already gave her more). · Her notice is the usual one; its "not" is the close the earlier fix stored.
 
 
 ### Record a market closure (Dad's screen; from the Dashboard, Stage 12 block 1 item 6)
@@ -1113,4 +1141,10 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
 - **A close still missing** (now from 10:00 pm, after the 9:00 and 9:30 pm tries): There's still no {fund} close for {date}. Its trades and dividends wait until it arrives; savings and GICs carry on. See RUNBOOK, "A close is missing".
 - **The provider disagrees with a stored close** (`price_mismatch`, only while Settings' price check is on): The {fund} close stored for {date} is {stored}, but the provider now says {now}. Check it against the official close; if it's wrong, fix it with "Fix a close". With a **Fix a close** button beside it (also beside a "moved more than 25%" alert), and under every alert list: "A stored close looks wrong? Fix a close".
 - **The nightly function, refusing an early close:** The {fund} close for {date} is confirmed at 9:00 pm Alberta time, so that price isn't final yet. (Reported in the run's result, never shown to the girls.)
+- **A stuck trade's alert, Acknowledge while it still waits** (Fable review 3, F1, Dec 12): This trade is still waiting. Cancel the trade or let it settle first. (The alert and its Cancel button stay. The alert's reason is the latest night's, F4.)
+- **Recent alerts** (block 2, S3; Dad 2026-10-29), under the open alerts, from `parent_recent_alerts` (every alert raised in the last 24 hours, open or resolved, and every time the safety net fired):
+  - No alerts in the last 24 hours. · 1 alert in the last 24 hours, resolved. · {n} alerts in the last 24 hours, all resolved. · {n} alerts in the last 24 hours, {k} still open.
+  - Only when the safety net fired: "Something went wrong on this screen" showed once / {n} times in the last 24 hours.
+  - **See them** (purple and underlined; says **Hide** while open, Dad 2026-12-05): each alert ({her name} or Big Bucks, **Test** for a test account) · its message · Raised {when} · resolved {when} (or · still open). Then, under the heading **Screens that showed an error**, each safety-net time: {her name} (or Your screen) · {the screen's name as its menu or heading says it: Home, Graphs, Buy / Sell, Wish List, GIC choice, Make it yours, Dashboard, Approvals, Wish lists, Settings, Fix a close, Record a market closure, Fix a mistake, "… (viewing her app)" for Dad's view of hers; anything else as its path} · {when}.
+- **The safety net's record** (block 2, S3; Dad 2026-10-19): when "Something went wrong on this screen" shows, the app records the screen's path (ids taken out by the database) and who, never the error. At most 20 an hour per sign-in. Parent only; the pre-launch reset clears it.
 

@@ -1,7 +1,7 @@
 -- The Graphs tab (stage 7 part 2c): graph_ranges, growth_by_option, money_in_vs_earned,
 -- my_mix, gic_ladder and fund_chart. Known answers worked out by hand below.
 begin;
-select plan(41);
+select plan(42);
 
 -- Test helpers ----------------------------------------------------------------
 
@@ -330,7 +330,10 @@ select is(public.fund_chart(tests.acct('kid_a'), 'dow', '2026-10-05') -> 'notes'
     jsonb_build_object('d', '2026-10-06', 'body', public.setting_on('market_move_note_up', '2026-10-06')),
     jsonb_build_object('d', '2026-10-08', 'body', public.setting_on('market_move_note_down', '2026-10-08'))),
   'the market-move notes: the jump on Oct 6 and the drop on Oct 8');
-select is(public.fund_chart(tests.acct('kid_a'), 'dow', '2026-10-05') - array['closes', 'trades', 'notes'],
+select is(public.fund_chart(tests.acct('kid_a'), 'dow', '2026-10-05') -> 'big_days',
+  '[{"d": "2026-10-06", "pct": 10.0}, {"d": "2026-10-08", "pct": -10.0}]'::jsonb,
+  'the big market days, worked out live (block 2, S1): the same days as the notes, with their moves');
+select is(public.fund_chart(tests.acct('kid_a'), 'dow', '2026-10-05') - array['closes', 'trades', 'notes', 'big_days'],
   '{"fund_id": "dow", "from": "2026-10-05", "today": "2026-11-06", "change_pct": 0.00,
     "range_growth_pct": 1.11, "range_earned_cents": -1505, "holding": null}'::jsonb,
   'her growth in the range is the growth graph''s (+1.11%, −$15.05); she holds none now');

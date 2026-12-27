@@ -22,6 +22,7 @@ export const TEXT = {
   whatIfTitle: 'What if? 🤔',
   whatIfIntro:
     "Here's what would have happened if all the money you put in had gone into just one place.",
+  whatIfTerms: ['Savings account', 'GIC', 'Stock fund'],
   whatIfYours: 'What you have',
   whatIfSavings: 'All in savings',
   whatIfGics: 'All in 1-year GICs',
@@ -53,6 +54,8 @@ export const TEXT = {
   reflectSkipNote: 'You can skip this.',
   reflectSave: 'Save',
   reflectSkip: 'Skip',
+  reflectReasons: 'Tap the one that fits best:',
+  reflectWords: 'In your own words (if you like)',
   reflectSaved: 'Saved. You can find it in your history.',
   whyISold: 'Why I sold:',
   // Statements

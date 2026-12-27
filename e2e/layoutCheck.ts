@@ -27,7 +27,7 @@ export async function layoutProblems(page: Page): Promise<Problem[]> {
     const problems: { what: string; where: string }[] = [];
     const vw = document.documentElement.clientWidth;
     const label = (el: Element) =>
-      `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
+      `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${[...el.classList].join('.')} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);
@@ -87,6 +87,45 @@ export async function layoutProblems(page: Page): Promise<Problem[]> {
         .slice(i + 1)
         .forEach((u) => overlap(t, u) && problems.push({ what: 'tabs overlap', where: '' })),
     );
+
+    // Menu labels (Dad, 2026-12-05): every word of each bottom-menu tab stays inside its own tab
+    // and on the screen, and a count badge never sits on top of a label's words. ("Dashboard"
+    // lost its D off the left edge at large text on a 360 px phone, which the checks above missed.)
+    for (const tab of document.querySelectorAll('.kid__tabs a, .parent__tabs a')) {
+      if (!visible(tab)) continue;
+      const box = tab.getBoundingClientRect();
+      const badges = [...tab.querySelectorAll('.parent__badge')].filter(visible);
+      const words: DOMRect[] = [];
+      const labelWords: DOMRect[] = []; // the words themselves, not the (aria-hidden) icon
+      const walk = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent!.trim() || badges.some((b) => b.contains(n))) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const rects = [...range.getClientRects()];
+        words.push(...rects);
+        if (!n.parentElement?.closest('[aria-hidden="true"]')) labelWords.push(...rects);
+      }
+      for (const w of words)
+        if (
+          w.left < Math.max(box.left, 0) - 1 ||
+          w.right > Math.min(box.right, vw) + 1 ||
+          w.top < box.top - 1 ||
+          w.bottom > box.bottom + 1
+        )
+          problems.push({ what: 'menu label spills out of its tab', where: label(tab) });
+      for (const b of badges) {
+        const r = b.getBoundingClientRect();
+        if (labelWords.some((w) => overlap(w, r)))
+          problems.push({ what: 'menu badge covers its label', where: label(tab) });
+        if (
+          r.left < Math.max(box.left, 0) - 1 ||
+          r.right > Math.min(box.right, vw) + 1 ||
+          r.top < box.top - 1
+        )
+          problems.push({ what: 'menu badge sticks out of its tab', where: label(tab) });
+      }
+    }
 
     // Big enough to tap. A hidden radio's target is its card (its label).
     const targets =
@@ -175,6 +214,51 @@ export async function layoutProblems(page: Page): Promise<Problem[]> {
     }
     return problems;
   });
+}
+
+/** Home's fund rows and her tab bar: each box, and every word in it, inside its row or tab and
+ *  inside a screen `width` px wide. */
+export async function homeEdgeProblems(page: Page, width: number): Promise<Problem[]> {
+  return page.evaluate((vw) => {
+    const problems: { what: string; where: string }[] = [];
+    const tabs = [...document.querySelectorAll('.kid__tab')];
+    const rows = [...document.querySelectorAll('.fund')];
+    if (tabs.length === 0 || rows.length === 0)
+      problems.push({
+        what: 'nothing to check',
+        where: `${tabs.length} tabs, ${rows.length} funds`,
+      });
+    for (const box of [...rows, ...tabs]) {
+      const b = box.getBoundingClientRect();
+      const where = `${box.className} "${(box.textContent ?? '').trim().slice(0, 60)}"`;
+      if (b.left < -1 || b.right > vw + 1)
+        problems.push({
+          what: `past the screen edge (${Math.round(b.left)} to ${Math.round(b.right)} of ${vw})`,
+          where,
+        });
+      const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent!.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const w of range.getClientRects())
+          if (w.left < b.left - 1 || w.right > b.right + 1 || w.right > vw + 1)
+            problems.push({ what: `"${n.textContent!.trim()}" spills out`, where });
+      }
+    }
+    // A tab's label may take two lines, but never breaks in the middle of a word.
+    for (const label of document.querySelectorAll('.kid__tab-label')) {
+      const text = label.firstChild!;
+      for (const m of text.textContent!.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, m.index);
+        range.setEnd(text, m.index + m[0].length);
+        const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+        if (lines.size > 1) problems.push({ what: 'word broken in two', where: m[0] });
+      }
+    }
+    return problems;
+  }, width);
 }
 
 export async function check(page: Page, file: string, scale: number) {

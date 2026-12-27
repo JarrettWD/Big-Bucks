@@ -157,6 +157,135 @@ Every unticked ACCEPTANCE box in the phase 1 groups (accounts and logins, reques
 - Dad to do by hand:
 -->
 
+### Block 2: the release candidate is green and merged into main (Dec 26)
+
+Dad approved block-2 for release. Every check ran on `6efacc8`, then block-2 was merged into main with its history kept. Production and Pages are untouched; both wait for the Jan 2 session.
+
+- **Quick checks:** database 2,990 of 2,990 (Fable's to-do aside), unit 562 of 562; lint, types, build and the workflows check are clean.
+- **End-to-end, twice, each from a fresh demo:** 163 of 163 both times, no retries.
+- **Time machine:** every check passed, to the cent.
+- **Reconcile equivalence, all 8 seeds:** PASS, 55 of 55.
+- **`npm run rollback:check` (back to nightly v5):** 13 of 13.
+- **The merge:** the only conflict was in this file, and both sides' notes were kept. Apart from docs, main is identical to the block-2 that was tested.
+- **Migrations:** 26 new, 94 in total, the same names and order as `docs/plans/jan-2-session.md`.
+
+### Block 2: mark_launched(), one line on launch day (Dec 26)
+
+Approved by Dad and Moose from `docs/plans/launched-at-plan.md`. Ships in the Jan 2 session as migration 26 (`20261226000000_mark_launched.sql`); nothing on main or production.
+
+- **What it does:** `select public.mark_launched();` in the SQL Editor, straight after the pre-launch reset, sets `launched_at` once and logs it in the parent log in Dad's name. After that the reset can never run again. It moves no money.
+- **What it refuses, changing nothing:** no reset in the last 2 hours; anything since the reset (a row in any table the reset clears, an account's setup begun, a parent action); a girl's account; not exactly one parent login; a second run; and anyone but the database owner.
+- **Permissions:** no grant to any role. `explicit_grants_test` and the restore's permission check both now name the five owner-only functions.
+- **Tests:** `mark_launched_test.sql`, 38 checks, written first. Each guard was taken out in turn (11 ways), and the tests caught every one.
+- **The dry run on a production copy, repeated with all 26:** restore PASS, 26 of 26 applied, fill-ins 3 and 0, balances and ledger unchanged, reconcile clean, permissions PASS, and the structure identical to a fresh build. Then the launch rehearsed on it: 504 rows cleared, launched once, every refusal as expected. The copy is deleted.
+- **On the day:** Big Bucks has to be closed on every device from the backup until the launch is marked, because even a sign-in counts as activity. It's in the launch script.
+- **Results:** database 2,990, unit 562 and browser 163 of 163 all pass; lint, types and build are clean. No money logic changed, so no local time machine (CI runs it).
+
+### Block 2: a restore can't leave anything open, and the way back to nightly v5 is tested (Dec 26)
+
+Found by the Jan 2 dry run on a local copy of production. No migration, no money logic, nothing on main or production.
+
+- **The problem:** a new Supabase project gives anonymous visitors and every sign-in access to whatever is created in it. Production switched that off on day one (`20261002040000_rls.sql`), but `pg_dump` records only what's granted, never a default that was taken away. So a copy restored from a backup had every balance right and 1,358 things open that must not be. The drill passed anyway: it never looked at permissions. Production itself was never affected.
+- **The fix:** `ops/restore/prelude.sql` switches those defaults off before `schema.sql` loads. `ops/restore/check-permissions.sql` runs last, inside the same transaction, and cancels the whole restore if anything is open. The drill and a real rebuild (RUNBOOK) use the same two files.
+- **The drill also compares every permission** with the backup's, line by line. That catches what general rules can't, such as a signed-in kid being able to run an owner-only function.
+- **Proof it notices:** before the fix, the drill failed on the Dec 26 production backup. After it: PASS, 652 of 652 permissions, 43 of 43 tables, 10 of 10 balances. A backup of block 2's own database: PASS, 754 of 754 and 47 of 47. `--tamper-permissions`, `--open-defaults` and `--tamper` each make it FAIL. Each kind of rule in the check was broken on purpose, and each was caught.
+- **`npm run rollback:check` now tests going back to nightly v5** (`cc39128`) on block 2's database: 13 of 13. With v6 left in place on purpose, it fails.
+- **Also found, not fixed:** a backup doesn't hold the list of applied migrations, so after a rebuild a `db push` would try to run them all again. RUNBOOK warns about it; the fix is on the after-launch list.
+- **Plans written:** the Jan 2 session (`docs/plans/jan-2-session.md`), a draft of the Jan 9 launch script (`docs/plans/jan-9-launch-script.md`), and how to set `launched_at` (`docs/plans/launched-at-plan.md`, plan only, waiting for Dad's choice). The early-morning backups are on the after-launch list.
+- **Results:** database 2,950, unit 562 and browser 163 of 163 all pass; lint, types and build are clean. No money logic changed, so no local time machine (CI runs it).
+
+### Block 2: date labels on the charts never overlap (Dec 19)
+
+A fix, found by the classroom demo (its commit `9797794`) and adapted here. Screens only; nothing on main or production.
+
+- **The problem:** with large text or a wide font, dates under a chart could land on each other. It was worst when a chart shows last year's dates, which carry their year ("Nov 23, 2026" on "Dec 10, 2026"): every chart in early January, right at launch.
+- **The fix:** each chart measures its labels in the font, text size and letter spacing really in use, and shows only as many as fit. Ranges over about 3 months show months; shorter ones show days, and drop the year when it's tight. One rule (`fitDays` in `chartStyle.tsx`, the words in `graphText.ts`) for Total worth, How each option grew, Funds and Compare the markets. What if? is a list of amounts with no dates, so it needed nothing.
+- **Two things beyond the demo's fix:** her first two days are labelled too (both dates sit at the edges, so they're nudged in), and "You paid" stays inside the chart and off the price labels however wide it gets.
+- **Tests:** a one-time sweep (130% text with letter spacing, 150% text, a wide font; all six sizes; every range; this year's and last year's dates) failed 18 of 18 before the fix and passed 18 of 18 after, then was deleted. Kept: one small test at 360px with 150% text and letter spacing, and unit tests of the rule.
+- **A test of ours, not the app:** "a passed deadline shows straight away" expected one "Time's up" card, but on Dec 19 two of Sky's GICs matured on the same day. It now looks at its own GIC. The same day it moved to its own file, `e2e/deadline.spec.ts`, where today's real date no longer matters: it reloads the demo as if it were Jan 13, 2027 (`DEMO_TODAY`) and the app clock stays pinned from there. Proof: started with the app clock on Dec 19, 2026 and on Mar 31, 2027, it passed with the same 93 postings, GICs and requests; it also passes with its pinned day moved to each of those dates. It runs last, because it replaces the demo data.
+
+- **Results:** database 2,950, unit 558 and browser 163 of 163 all pass; lint, types and build are clean. Screen-only, so no local time machine (CI runs it).
+
+### Block 2: Total worth's Worth / Earned switch (Dec 18)
+
+The last feature change before launch: from here, block-2 takes fixes only until Jan 9. Screens only; nothing on main or production.
+
+- **Worth | Earned:** Earned draws worth minus put in, the database's own figure (`money_in_vs_earned`), around a $0 line. Money in or out doesn't move it. From her first day (All) it starts at $0; a shorter time starts at what she'd already earned, and a sentence says so, so the graph's last point always equals "Your money earned" above it.
+- **Below what she put in:** the gap is grey stripes with its own key line, "Below what you put in", split exactly where the lines cross. The purple tint is only ever money earned.
+- "You put in" is the **?** name for the glossary's "Net deposits"; the cheer is back under "Your money earned" when she's ahead.
+- **All chart styling is in `src/charts/chartStyle.tsx`**, which needs only React and Recharts. A few strays moved there: total worth's purple, the line patterns, the savings outline, the zero line, the money in / out key and the GIC ladder's bars. A test fails if the Graphs tab gets chart colours, widths or patterns of its own. The funds' colours still come from the database and are passed in.
+
+- **Tests first:** the down-case shading, Earned starting at $0 and not moving on a deposit, the ? name and the one-file rule failed before the change.
+- **Results:** database 2,950 of 2,950 (Fable's to-do aside), Vitest 553 of 553, end-to-end 162 of 162, lint and build clean. No money logic, so no local time machine run (CI runs it).
+
+### Block 2: one row of tabs on Graphs (Dec 18)
+
+Screens only: no migration, no database function, no money logic, so no local time machine run (CI runs it).
+
+- **Tabs:** Total worth, Mix, GICs, Funds, in one row at every size. The simpler view has Total worth and Mix.
+- **Growth** is now "How each option grew", a second card on Total worth. One set of time buttons above both cards moves both, and the card says which day it counts from.
+- **Money in** is part of Total worth, so its own graph is gone.
+- **Compare the markets** is at the bottom of Funds, when its switch is on.
+- **Old links:** Growth and Money in open Total worth. Markets, which its What's new card still names, opens Funds and goes straight to the card.
+- **Stage 12 checklist:** What if? is named in launch step 6, with a one-line check (18, 18, 2). `20261218000000_fund_paid.sql` is on the Jan 2 migration list.
+- **Tests first:** the tab row at 360px (normal and large text, the app's font and a wide one) and the old links failed before the change.
+- **Results:** database 2,950 of 2,950 (Fable's to-do aside), Vitest 544 of 544, end-to-end 159 of 159, lint and build clean.
+
+### Block 2: Total worth shows worth next to what she put in (Dec 18)
+
+Screens only: no migration and no new database function. `money_in_vs_earned` already gives worth, put in and earned for every day, with its known answers in `graphs_test.sql`, and `daily_balances` gives the breakdown. So no local time machine run (CI runs it).
+
+- **Three figures:** Worth now, You put in, Your money earned (signed; calm purple when it's down, never red).
+- **The chart:** her total worth as the purple line, what she's put in as a grey step line, and the gap between them shaded. It replaces the five stacked layers. The money-in and money-out dots stay.
+- **Money in is a straight jump on both lines on its own day,** so a deposit is never shaded as earned (unit test with known points). The browser test checks earned = worth − put in on every day shown.
+- **The value axis starts near her lowest amount, not at $0,** or the gap would be too thin to see.
+- **A tap** shows worth, put in, earned, then Savings, GICs and Funds. Each fund's own daily amounts are in "Show as a table".
+- **Found in the pictures:** ten columns split amounts in two ("$817 / .59"), so a table now turns into cards whenever its columns don't fit, large text included; and a tap beside the line still drew the browser's outline around the chart. Both checks failed first. The keyboard's gold outline stays.
+- **Results:** database 2,950 of 2,950 (Fable's to-do aside), Vitest 544 of 544, end-to-end 156 of 156, lint and build clean.
+
+### Block 2: graph polish (Dec 18)
+
+Screens only. No migration, no money logic.
+
+- **What if? reaches every kid** once its switch says Everyone, which the Stage 12 plan (step 6) does on launch day before either girl signs in. The demo has it on Test accounts only, so Robin didn't show it. New check: Robin gets the tab and its figures with the switch on Everyone.
+- **"You paid $X a unit"** sits at the right end of its dashed line on tablets and computers. A phone hasn't the room, so there it stays beside the line, or above the plot when the price line is in the way.
+- **Unit prices** show to the cent in the headline and the pop-up; the table, and the list of her buys and sells, keep every decimal.
+- **Results:** database 2,950 of 2,950, end-to-end 155 of 155, CI #172 green.
+
+### Block 2: What if? has its own tab (Dec 18)
+
+Moved out of Graphs to its own tab at the bottom, 🤔 **What if?**, after Graphs. No figure changed: it's the same `kid_what_if` read, in both views. No migration.
+
+- It shows only while its switch is on, and in Dad's "View as" too. What's new still links to its old place on Graphs, which now sends her to the tab.
+- **Five tabs fit** (`e2e/layout.spec.ts`): 360 and 412 px, normal and large text, the app's own font and a wide one; every label stays in its tab and no word is broken in two. The icons now line up along the top, and the tabs' side padding is thinner so "Buy / Sell" stays on one line at large text.
+- **Results:** database 2,950 of 2,950 (Fable's to-do aside), Vitest 543 of 543, end-to-end 153 of 153, lint and build clean. Time machine 21 of 21 (with Part 1 below; nothing here touches money logic).
+
+### Block 2: the Graphs' new look, and "You paid" per unit (Dec 18)
+
+Dad picked Buck's version of the graph mock-ups. Styling only, plus one small read-only function. Nothing on main or production.
+
+- **All chart styling is in one file, `src/charts/chartStyle.tsx`:** colours, lines, gridlines, fill, tooltip, range buttons, donut, labels and their CSS. It imports only React and Recharts (a test checks), so it can be copied into another project.
+- **The look:** 2 px lines over a light tint, three or four faint gridlines with their values written inside the chart, quarterly labels past about nine months, a dark tooltip at the top, 44 px range buttons, a thin donut with the total in the middle and share bars in its legend. A fund shows its latest price big, then its change; a fall is a calm purple ▼, never red.
+- **Kept:** big market days, money in and out, her trades, "price fixed", every **?**, every colour. No figure changed.
+- **No "latest value" dot on Total worth and Growth:** there a dot means "you put money in", so one on the last day would be wrong. Every other line has it.
+- **"You paid $438.22 a unit"** (the dashed line) comes from `kid_fund_paid` (migration `20261218000000_fund_paid.sql`): her average cost for one unit, the same average a sale uses for "Those units cost you…". Read-only. It says "a unit" because "You paid" alone already means her total. No line when she holds none, or when what's left cost under $1.00 (whole-cent rounding would bend the average).
+  - **Tests first:** 18 known answers (buys, a sale, a 2-for-1 split, a fixed close's free units, all sold, access). The time machine has a new check, "What she paid per unit matches every sale".
+- **Chart checks** (`e2e/charts.spec.ts`): at all six sizes, normal and large text, no word is cut off or on top of another, no mark is cut off, and the price line never crosses "You paid"; each option keeps one colour across ranges and charts.
+- **Tapping a chart** no longer draws the browser's black outline around it (seen in the final screenshots; its check failed first). After this last styling fix the 40 screen checks were re-run, not the whole end-to-end suite.
+- **Dark mode:** the dark chart colours are chosen and tested but nothing switches them on. Full dark mode stays on the after-launch list.
+- **Results:** database 2,950 of 2,950, Vitest 543 of 543, end-to-end 152 of 152, time machine 21 of 21, CI #169 green.
+- **Production:** the migration joins block 2's on the January 2 list.
+
+### Block 2: Home's fund rows and the kid tab bar fit with large text (Dec 18)
+
+On `block-2` only; ships with the Jan 2 front end. Screens only: no migration, no money logic, so no local time machine run (CI runs it).
+
+- **Found by** the classroom demo's checks on Linux, whose default font is wide: at 360 and 412 px with 130% text, "▼ Down 0.41% on Dec 17" left its fund row and the last tab went past the screen edge.
+- **Why our checks missed it:** they ask the page how wide the screen is, and a phone browser widens a page that is too wide. They also ran only with Windows' narrower font and three tabs.
+- **Tests first** (`e2e/layout.spec.ts`, `homeEdgeProblems` in `e2e/layoutCheck.ts`): 360 and 412 px, large text, the app's own font and a wide one, all four tabs (Wish List on), measured against the phone's real width. 3 of 4 failed on the old screens (412 px in the app's own font was already fine); 4 of 4 pass now.
+- **The fix:** tab labels capped at 4.2% of the screen's width, like Dad's menu (Dec 5), and a label still too long wraps inside its tab. Fund rows stack by their list's own width in rem, so large text stacks them too, and a long change wraps.
+- **Results:** database 2,932 of 2,932 (Fable's to-do aside), Vitest 526 of 526, end-to-end 141 of 141, lint and build clean.
+
 ### Production session 1: block 1 is live (Sat Dec 5)
 
 Full record: `docs/runs/2026-12-05.md`.
@@ -192,9 +321,9 @@ Full record: `docs/runs/2026-12-05.md`.
 
 **ACCEPTANCE ticked during block 1 (test account, read-only checks):** a withdrawal waits 24 hours (#42, Nov 27–28); a deposit over the cap is blocked (Nov 29, $810.01 against $810.00 of room); cashing out goes through savings (Nov 29); breaking a GIC early (GIC #6, Nov 30: $0.05 given up, savings $85.18 → $95.18).
 
-**Next:** Dad's Dec 4 review and the Dec 5 session. **Block 2** (`docs/plans/block-2-plan.md`, approved Nov 30) has started on branch `block-2` (worktree `C:\Dev\bb-block-2`): S1 big market days and S2 the "Why save? Why invest?" cards, built overnight Nov 30; money items M1–M4 wait for Dec 24.
+**Next:** Dad's Dec 4 review and the Dec 5 session. **Block 2** (`docs/plans/block-2-plan.md`, approved Nov 30) has started on branch `block-2` (worktree `C:\Dev\bb-block-2`): S1 big market days and S2 the "Why save? Why invest?" cards, built overnight Nov 30; money items M1–M4 wait for Dec 24. **Review fixes** (`docs/plans/review-fixes-plan.md`, Moose's merged list from two read-only reviews, Dec 8): R1 built on `block-2`, database side only. It covers selling units that cost $0, and one stuck trade no longer stops the rest (Dad can cancel it). Results: R1 83 of 83, database 2,686 of 2,686, Vitest 501 of 501, time machine 20 of 20. The Dashboard's "Cancel this trade" button is built too, with an end-to-end test. The Fix-a-close scenario in the time machine moved to R2. R3 built: a nightly job that fails (or a reconcile run that crashes) raises a Dashboard alert that evening with the reason, one per job and day, and it settles itself once the job succeeds. Time machine 20 of 20, end-to-end 136 of 136. R4 built: locks are 15 minutes, then an hour within 24 hours, never longer, and start over after she signs in. A right PIN starts the day's count over. Dad can Unlock her on Settings → Logins without changing her PIN. End-to-end 137 of 137. R5 built: kids can no longer read Dad's notes or "who changed it" by calling the database directly (column grants); the app is unchanged, and Record a market closure says "The girls can see this." Database 2,750 of 2,750, Vitest 502 of 502, end-to-end 137 of 137. Moose approved R3–R5 (Dec 9). R6 built (Dec 9): T1's "posted twice" check replaced by two that can fail, and reconcile's section 7 relabelled; 53 known answers for the money helpers (no bug found; `ceil_div` with a negative divisor is wrong but unused, marked to-do); kid-login's logic moved to a shared file with 20 Vitest tests (`kid-login` joins the Jan 2 redeploy); Fable's test 7 written as a to-do. Database 2,806 of 2,806, Vitest 522 of 522, end-to-end 137 of 137. R2's detailed plan (`docs/plans/r2-build-plan.md`) approved by Dad and Moose (Dec 11), with decisions D1–D5. Dec 11: `ceil_div` now refuses a divisor of 0 or less (two to-do checks made real). R2 Half A built: Fix a close asks for the close twice and saves nothing on a mismatch; anything unexpected comes back in plain words with nothing saved (the database's words kept for Buck); a second fix of a close to a different value that would post anything is refused in plain words, and the preview says so before Yes. Database 2,830 of 2,830 (Fable's to-do aside), Vitest 525 of 525, end-to-end 137 of 137, time machine 20 of 20. Half A's migration and screen must ship together (Jan 2). R2 Half B built (Dec 11): each fix that changes a close is a revision; a later fix adds only what's still missing, under keys ending `:r2`, `:r3`…, from a new parent-only, append-only table `close_fix_lines`; dividends on added units come out the same as one fix straight to the final close; a fix that adds nothing still stores the close and logs "no change to her units" (D1); fixes made before revisions are filled in from the parent log and checked line by line against the ledger, and any mismatch stops the migration (D3). The screen says "This is the second fix of this close…" and, when nothing changes, why. Time machine: new Fix a close + Sell all scenario (three fixes of the TSX's Oct 18, 2027 close around a sale of everything and Q4's dividend), matched to the cent. Database 2,881 of 2,881 (Fable's to-do aside), close_refix 73 of 73, Vitest 526 of 526, end-to-end 137 of 137 (with a second fix on Fix a close), time machine 20 of 20 with the scenario, reconcile equivalence passed (8 histories). Jan 2: the three Dec 11 migrations and the new front end go out together; dry-run the backfill on a production copy first. Moose approved R2 (Dec 11). Then the sale "price fixed" flag (Moose): it matched fix lines by a pattern, so a fix of request 120 also marked request 12 (and a dividend fix, whose key ends in the account's id, could too); it now compares the key's request part exactly (`20261211000400_sale_fixed_flag.sql`, `sale_fixed_flag_test.sql`: the 12-vs-120 check failed before the fix). Database 2,888 of 2,888, Vitest 526 of 526, end-to-end 137 of 137. Jan 2: four Dec 11 migrations. Production until R1 ships: no Sell on the test kid. **Fable's review 3 (Dec 12, Moose's triage), all tests first:** F5 was real: two fixes of two different closes in one quarter gave a dividend 13¢ short (462¢, should be 475¢, in either order). A dividend is now fixed against one correct history (what she should have had at the closes as they now stand, minus the dividend and everything fixes already added to it), kept per dividend in a new parent-only, append-only table `close_fix_dividend_parts`; old fix lines are filled in, and any that can't be placed on a single dividend stop the migration (like D3). F1: a stuck trade's alert can't be acknowledged while the trade waits ("This trade is still waiting. Cancel the trade or let it settle first."), with an end-to-end test. F2: the $0 sale line needs its trade's own key. F3: a deadlock, serialization failure or lock timeout is tried again next run, not a stuck trade. F4: the alert, and Dad's cancel log, give the latest reason. F6: inside a fix, only refusals written for Dad keep their words. Test gaps 3–5 added; nits F7a–c. Database 2,932 of 2,932 (Fable's to-do aside), Vitest 526 of 526. Jan 2: six migrations from Dec 11–12 (`20261212000100_close_fix_dividend_parts`, `20261212000200_stuck_trade_fixes` added) and the front end; dry-run both backfills on a production copy first.
 
-**Known issues:** none new. Still on the after-launch list: say the deposit limit once; the database suite fails loudly if short; the incremental reconcile (Dad, Nov 30).
+**Known issues:** none new. Still on the after-launch list: say the deposit limit once; the database suite fails loudly if short; the incremental reconcile (Dad, Nov 30); the local log collector (`vector`) container that keeps restarting (Dad, Dec 11; nothing uses it).
 
 ### Nov 28: how long one day's reconcile takes on production (read-only, 11:48 am)
 
@@ -433,7 +562,7 @@ Ships three reviewed branches: `rate-wording` (the rate **?**s and "Last day", t
   - `20261029000000_learning.sql` already grants `sell_reflections` explicitly (`revoke all`, then `select` to authenticated and service_role), so it wasn't edited (committed migrations stay as they are). backup_reader's SELECT comes from the project's own default privilege, not Supabase's, and is restated in the next migration.
   - New migration `20261102000000_explicit_grants.sql`: every table, view and sequence's grants written out, generated from the audit. A reset with it gives the same 137 grants as without it: a no-op, and on production too.
   - New test `explicit_grants_test.sql`: exact grants per role for every object; nothing for anon or PUBLIC; SELECT only; anon runs only `ping`. A probe table created without grants fails it.
-  - The restore drill loads the backup's `schema.sql`, which carries every GRANT, so restores keep production's grants.
+  - The restore drill loads the backup's `schema.sql`, which carries every GRANT. ~~So restores keep production's grants.~~ **Wrong, found Dec 26:** it doesn't carry the defaults production switched off, so a restore into a new project left everything open. Fixed Dec 26 (Stage log).
   - The Supabase CLI is pinned to exactly 2.119.0 (`package.json`; CI runs `npm ci`). Its local images still carry Supabase's old defaults for `supabase_admin`, but our tables are created by `postgres`, whose defaults our migration already sets. A CLI update is a deliberate change, and the grants test shows any difference.
   - CLAUDE.md now says: every migration that creates a table, view or sequence grants it in the same file.
 - **Saturday's dry run should list five migrations, in this order:** `20261029000000_learning.sql`, `20261030000000_rate_notice_tips.sql`, `20261031000000_rate_notice_wording.sql`, `20261101000000_matures_wording.sql`, `20261102000000_explicit_grants.sql`.

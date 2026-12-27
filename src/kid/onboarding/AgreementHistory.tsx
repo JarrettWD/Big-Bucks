@@ -49,7 +49,9 @@ export function AgreementHistory() {
                     ✍️
                   </span>
                   <span className="activity__text">
-                    <span className="activity__title">{agreementLine(a)}</span>
+                    <span className="activity__title">
+                      {agreementLine(a, a.version === Math.min(...list.map((x) => x.version)))}
+                    </span>
                   </span>
                 </button>
                 {isOpen && (

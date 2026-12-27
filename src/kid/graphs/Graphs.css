@@ -1,6 +1,5 @@
 /* Graphs. Sizes in rem so Android's large text scales everything; controls are
-   at least 48 px tall. One graph at a time, picked with tabs at the top: three
-   across on phones (two rows), all six in a row from 720 px. */
+   at least 48 px tall. One row of tabs at the top, on every screen. */
 
 .graphs {
   display: flex;
@@ -17,24 +16,30 @@
   color: var(--bb-purple);
 }
 
-/* The six tabs */
+/* The tabs, always in one row: each takes the room its word needs, then an equal share of the rest */
 .graphs__tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: 16px;
   background: var(--bb-purple-tint);
 }
-@media (min-width: 720px) {
-  .graphs__tabs {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
+/* Both cards of a tab, with the same gap as everywhere else */
+.graphs__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+/* Clear of the purple bar at the top when a link goes straight to it */
+.graphs__markets {
+  scroll-margin-top: 5.5rem;
 }
 .graphs__tab {
+  flex: 1 1 auto;
   min-height: 48px;
-  min-width: 0;
-  padding: 0.25rem 0.35rem;
+  min-width: min-content; /* never narrower than its longest word */
+  padding: 0.25rem min(0.35rem, 1.2vw);
   border: 0;
   border-radius: 12px;
   background: transparent;
@@ -43,7 +48,7 @@
   font-weight: 600;
   font-size: 1rem;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .graphs__tab[aria-selected='true'] {
   background: var(--bb-purple);
@@ -126,178 +131,14 @@
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
 }
-.choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border-radius: 14px;
-  background: var(--bb-purple-tint);
-  max-width: 100%;
-}
-.choice__btn {
-  min-height: 48px;
-  min-width: 48px;
-  padding: 0.25rem 0.8rem;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--bb-purple);
-  font-weight: 700;
-  font-size: 1rem;
-}
-.choice__btn[aria-pressed='true'] {
-  background: var(--bb-purple);
-  color: var(--bb-white);
-}
+/* How the charts themselves look, with their keys and the GIC ladder's bars, is all in
+   src/charts/chartStyle.tsx. */
 
-/* The chart itself */
-.graph__figure {
-  margin: 0;
-  min-width: 0;
-}
-.graph__figure .recharts-surface:focus-visible,
-.graph__figure .recharts-wrapper:focus-visible {
-  outline: 3px solid var(--bb-gold);
-  outline-offset: 2px;
-}
-
-/* The key: each colour named */
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.key__item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--bb-ink);
-}
-.key__name {
-  font-weight: 600;
-}
-.key__value {
-  color: var(--bb-ink);
-}
-.swatch {
-  flex: none;
-}
-.flowkey {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0;
-  color: var(--bb-ink-soft);
-  line-height: 1.45;
-}
-.flowkey > span:not(.flowkey__why) {
-  margin-right: 0.6rem;
-  color: var(--bb-ink);
-}
-.flowkey__why {
-  flex-basis: 100%;
-}
-
-/* Tooltip */
-.tip {
-  max-width: 16rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 12px;
-  background: var(--bb-white);
-  border: 2px solid var(--bb-purple-soft);
-  color: var(--bb-ink);
-  box-shadow: 0 4px 16px rgb(31 22 64 / 0.15);
-}
-.tip p {
-  margin: 0;
-}
-.tip__title {
-  font-weight: 700;
-  margin-bottom: 0.25rem !important;
-}
-.tip__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-
-/* My mix: the donut beside its key from 560 px */
-.mix {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  align-items: center;
-}
-@media (min-width: 560px) {
-  .mix {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-.mix__figure {
-  margin: 0;
-  min-width: 0;
-}
-.key--mix {
-  flex-direction: column;
-}
-
-/* GIC ladder */
-.ladder {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ladder__row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-.ladder__label,
-.ladder__ready {
-  margin: 0;
-  color: var(--bb-ink);
-  line-height: 1.4;
-}
-.ladder__label {
-  font-weight: 700;
-}
-.ladder__track {
-  height: 1.25rem;
-  border-radius: 8px;
-  background: var(--bb-purple-tint);
-  overflow: hidden;
-}
-.ladder__bar {
-  height: 100%;
-  border-radius: 8px;
-  background: var(--opt-gic);
-}
-.ladder__bar--ready {
-  background: var(--bb-gold);
-  box-shadow: inset 0 0 0 1.5px var(--bb-outline);
-}
-.ladder__axis {
-  display: flex;
-  justify-content: space-between;
-  color: var(--bb-ink-soft);
-  font-size: 0.9rem;
-}
-
-/* Show as a table. On narrow screens each row becomes a little card of
-   "label: value" lines, so nothing scrolls sideways. */
+/* Show as a table. Where there isn't room for its columns (measured in
+   rem, so large text counts), each row becomes a little card of "label: value" lines, so nothing
+   scrolls sideways and no amount is split. */
 .graph__table {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -324,7 +165,7 @@
   padding: 0.45rem 0.5rem;
   border-bottom: 1px solid #ebe7f7;
   text-align: right;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; /* a column is never narrower than its longest amount or word */
 }
 .gtable th:first-child,
 .gtable td:first-child {
@@ -335,7 +176,7 @@
   top: 0;
   background: var(--bb-white);
 }
-@media (max-width: 719px) {
+@container (max-width: 42rem) {
   .gtable thead {
     position: absolute;
     width: 1px;
@@ -366,6 +207,38 @@
     text-align: left;
   }
 }
+/* The same cards, sooner, for a table with a column for every option. */
+@container (max-width: 59rem) {
+  .gtable--wide thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .gtable--wide tr {
+    display: block;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #ebe7f7;
+  }
+  .gtable--wide th,
+  .gtable--wide td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.15rem 0;
+    border: 0;
+    text-align: right;
+  }
+  .gtable--wide tbody th {
+    font-weight: 700;
+  }
+  .gtable--wide td::before {
+    content: attr(data-label);
+    color: var(--bb-ink-soft);
+    text-align: left;
+  }
+}
 
 /* Words to know: each word beside its ? */
 .graph__terms {
@@ -382,28 +255,6 @@
   gap: 0.35rem;
   color: var(--bb-ink);
   font-weight: 600;
-}
-
-/* Money earned so far, big and friendly */
-.earned {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-.earned p {
-  margin: 0;
-}
-.earned__label {
-  color: var(--bb-ink-soft);
-  font-weight: 600;
-}
-.earned__amount {
-  font-family: var(--bb-font-heading);
-  font-weight: 600;
-  font-size: 2.4rem;
-  line-height: 1.1;
-  color: var(--bb-purple);
-  overflow-wrap: anywhere;
 }
 
 /* A fund's figures: the fund's change and her money's change, labelled apart */
@@ -442,4 +293,14 @@
   background: var(--bb-purple-tint);
   color: var(--bb-ink);
   line-height: 1.45;
+}
+
+/* Big market days (block 2, S1): the arrow and words in the calm up / down colours. */
+.bigday--up {
+  color: var(--bb-up);
+  font-weight: 700;
+}
+.bigday--down {
+  color: var(--bb-down);
+  font-weight: 700;
 }

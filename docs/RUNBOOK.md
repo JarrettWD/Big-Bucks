@@ -452,22 +452,28 @@ This proves a backup really rebuilds Big Bucks, without touching the live app. I
 npm run restore:drill -- C:\BigBucksBackup\big-bucks-backups\backup
 ```
 
-4. It restores the backup and puts back what a dump leaves out (`after_restore()`). Then it compares every table (rows, and every row's contents), the logins, and each account's savings, GICs, and fund units and cost with what the backup recorded when it was taken. Each line says **PASS** or **FAIL**, and the last says **RESTORE DRILL: PASS** or **FAIL**. Then it removes the throwaway copy.
+4. It restores the backup and puts back what a dump leaves out (`after_restore()`). **It checks that nothing is open that shouldn't be:** the restore cancels itself with **PERMISSIONS: FAIL** if anonymous visitors can reach anything but `ping`, and every permission must be exactly the backup's (**PASS permissions**). Then it compares every table (rows, and every row's contents), the logins, and each account's savings, GICs, and fund units and cost with what the backup recorded when it was taken. Each line says **PASS** or **FAIL**, and the last says **RESTORE DRILL: PASS** or **FAIL**. Then it removes the throwaway copy.
 5. Any **FAIL**: stop and ask.
 
-To practise without production: `npm run backup:local` backs up your local copy the same way, then run `npm run restore:drill -- .local-backup/backup`. Adding `--tamper` changes one ledger row by a cent after the restore, to show the drill notices (it must FAIL).
+To practise without production: `npm run backup:local` backs up your local copy the same way, then run `npm run restore:drill -- .local-backup/backup`. Three switches prove the drill notices trouble; with each one it must FAIL: `--tamper` changes one ledger row by a cent after the restore, `--tamper-permissions` lets signed-in kids run one owner-only function, and `--open-defaults` restores with Supabase's default access left on.
 
 ## Rebuilding production from a backup
 
 Only if the production project is lost for good (deleted, or a pause that can't be restored). Stop and ask before starting: Claude walks through it with you. The outline:
 
 1. ✋ A new Supabase project (production setup steps 1 to 4). The Free plan allows two and the food inventory app uses the other, so the lost one must be gone first.
-2. Claude, with your OK, loads the newest backup into it with `psql`, with the same files in the same order as the drill (its prelude, `schema.sql`, `auth.sql`, `data.sql`, then the wish list photos from `csv/public.wishlist_photos.csv` with psql's `\copy`, since Stage 9 keeps them out of `data.sql`). Not `db push`: the schema comes from the backup.
+2. Claude, with your OK, loads the newest backup into it with `psql`, **in one transaction** (`-1`, with `ON_ERROR_STOP=1`), with the same files in the same order as the drill:
+   1. `ops/restore/prelude.sql`, **always first**. A new Supabase project gives anonymous visitors and every sign-in access to whatever is created. This switches that off. The backup can't do it, so without this file the rebuilt bank is open to anyone on the internet.
+   2. `schema.sql`, then `set session_replication_role = replica;` (so no trigger acts on old rows), `auth.sql`, `data.sql`, then the wish list photos from `csv/public.wishlist_photos.csv` with psql's `\copy` (Stage 9 keeps them out of `data.sql`).
+   3. `ops/restore/check-permissions.sql`, **always last**. It must say **PERMISSIONS: PASS**. If anything is open it says **PERMISSIONS: FAIL** and names it, and the whole restore is cancelled, so nothing is left half done. Stop and ask.
+
+   Not `db push`: the schema comes from the backup. **And no `db push` afterwards either, until Claude has filled in the new project's list of applied migrations:** a backup doesn't hold that list, so a push would try to run every migration again.
 3. ✋ SQL Editor: `select * from public.after_restore();`. It puts back the login guard and the nightly and morning timers and makes a new login key. Then `select public.mark_production();` (harmless if already marked) and `select * from public.check_time_rules();` (production setup step 6).
 4. ✋ **Reset each girl's PIN** (Settings → Logins): Vault's old login key can't be read in a new project, so no old PIN works.
 5. ✋ Production setup step 7 (the nightly address and key in Vault) and step 4 (the function secrets). Then "The morning start", steps 7 and 8 (Vault can't be read in a new project, so the token goes in again; a new one if the old one is lost).
 6. Deploy the functions, then update the URL and anon key in both repos' variables (Big-Bucks and big-bucks-backups) and the connection string (backup setup steps 3 to 5). Then deploy the app.
-7. Everyone signs in again (sessions aren't in the backup). Your authenticator app still works: its setup is in the backup.
+7. **Before the girls sign in,** take a backup by hand from the new project. In the backup repo, that commit's change to `backup/schema.sql` must not add, remove or change any line starting with `GRANT`, `REVOKE` or `ALTER DEFAULT PRIVILEGES`. If it does, stop and ask.
+8. The girls sign in again (sessions aren't in the backup). Your authenticator app still works: its setup is in the backup.
 
 ## The pre-launch reset (Stage 12)
 
@@ -480,8 +486,16 @@ Just before the girls start, this clears the beta's history: every transaction, 
 select public.prelaunch_reset('clear the test history');
 ```
 
-3. It answers "Test history cleared: … rows from 16 tables …". It refuses, and changes nothing, if there's no backup from the last 2 hours, if anything changed since that backup, or if `launched_at` is set (then it can never run again).
-4. The next morning's backup is allowed to be smaller, once, and says "(after the pre-launch reset)" in its commit message.
+3. It answers "Test history cleared: … rows from 22 tables …". It refuses, and changes nothing, if there's no backup from the last 2 hours, if anything changed since that backup, or if `launched_at` is set (then it can never run again).
+4. **On launch day only, straight after the reset**, mark the launch in a new query:
+
+```sql
+select public.mark_launched();
+```
+
+   It answers "Big Bucks has launched: …" and the reset can never run again. It refuses, and changes nothing, if there was no reset in the last 2 hours, if anything happened since the reset (even a sign-in), if a girl's account already exists, or if it has already run. The launch script (`docs/plans/jan-9-launch-script.md`) says what to do for each.
+
+5. The next morning's backup is allowed to be smaller, once, and says "(after the pre-launch reset)" in its commit message.
 
 ## Commit emails (each computer you commit from, once)
 

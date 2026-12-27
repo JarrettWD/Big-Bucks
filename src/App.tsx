@@ -37,6 +37,7 @@ import MakeItYours from './kid/look/MakeItYours';
 import Badges from './kid/look/Badges';
 import Statements from './kid/learn/Statements';
 import ParentViewAs from './parent/viewas/ParentViewAs';
+import WhatIf from './kid/whatif/WhatIf';
 import Approvals from './parent/approvals/Approvals';
 
 // Graphs carries Recharts, so it loads only when the Graphs tab opens.
@@ -163,6 +164,7 @@ export default function App() {
               />
               <Route path="trade" element={<Trade />} />
               <Route path="wishlist" element={<WishList />} />
+              <Route path="whatif" element={<WhatIf />} />
               <Route path="notices" element={<Notices />} />
               <Route path="look" element={<MakeItYours />} />
               <Route path="badges" element={<Badges />} />
@@ -197,6 +199,7 @@ export default function App() {
                   </Suspense>
                 }
               />
+              <Route path="whatif" element={<WhatIf />} />
               <Route path="notices" element={<Notices />} />
               <Route path="look" element={<MakeItYours />} />
               <Route path="badges" element={<Badges />} />

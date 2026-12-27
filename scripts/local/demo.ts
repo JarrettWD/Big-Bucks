@@ -13,6 +13,9 @@
 //    points the app at the local Supabase (.env.local), and prints the logins.
 //    They're also saved to .demo-logins.local (gitignored) for `npm run demo:code`
 //    and the end-to-end tests.
+//
+// DEMO_TODAY=2027-01-13 builds it as if today were that day, and leaves the app clock at noon
+// that day: the same demo whenever it's run (e2e/deadline.spec.ts).
 
 import { execSync } from 'node:child_process';
 import { randomBytes, randomInt } from 'node:crypto';
@@ -86,7 +89,10 @@ async function main(): Promise<void> {
 
   try {
     const [{ today }] = await db.q<{ today: string }>(`select public.app_today()::text as today`);
-    const T: Day = today;
+    const pinned = process.env.DEMO_TODAY;
+    if (pinned && !/^\d{4}-\d{2}-\d{2}$/.test(pinned))
+      throw new Error(`DEMO_TODAY must look like 2027-01-13, not "${pinned}".`);
+    const T: Day = pinned || today;
     const S: Day = addDays(T, -DAYS);
     const yesterday = addDays(T, -1);
     const on = (offset: number, hhmm: string) => at(addDays(S, offset), hhmm);
@@ -569,8 +575,8 @@ async function main(): Promise<void> {
       if (!r.ok) throw new Error(`demo: marking notices read: ${r.error}`);
     }
 
-    // Back to real time.
-    await db.setClock('');
+    // Back to real time (or noon on the pinned day).
+    await db.setClock(pinned ? at(T, '12:00') : '');
     // One withdrawal asked for right now, so the Approvals screen shows a live 24-hour countdown.
     const w = await db.call(A, 'select public.request_withdrawal($1)', [$(5)]);
     if (!w.ok) throw new Error(`demo: the countdown withdrawal: ${w.error}`);

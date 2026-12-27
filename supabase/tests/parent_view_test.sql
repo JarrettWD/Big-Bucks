@@ -155,7 +155,8 @@ insert into reads values
   ('my_mix', '{}', $$select jsonb_agg(to_jsonb(t)) from public.my_mix(public.my_account_id()) t$$),
   ('gic_ladder', '{}', $$select jsonb_agg(to_jsonb(t)) from public.gic_ladder(public.my_account_id()) t$$),
   ('fund_chart', '{"p_fund_id": "dow", "p_from": "2026-09-01"}',
-     $$select public.fund_chart(public.my_account_id(), 'dow', '2026-09-01')$$);
+     $$select public.fund_chart(public.my_account_id(), 'dow', '2026-09-01')$$),
+  ('kid_fund_paid', '{"p_fund_id": "dow"}', $$select public.kid_fund_paid(public.my_account_id(), 'dow')$$);
 
 -- Her answers (as kid A, with her own permissions), then Dad's through parent_view.
 create temporary table answers (name text, kid jsonb, dad jsonb);
@@ -180,8 +181,8 @@ select tests.collect();
 
 select is(array(select name from answers where kid is distinct from dad order by name), '{}'::text[],
   'every read: Dad''s view is exactly what her own app gets');
-select is((select count(*)::int from answers where dad is not null and dad <> '[]'::jsonb), 20,
-  'and each one really has something in it (20 reads, none empty)');
+select is((select count(*)::int from answers where dad is not null and dad <> '[]'::jsonb), 21,
+  'and each one really has something in it (21 reads, none empty)');
 select is((select dad ->> 'name' from answers where name = 'account'), 'Kid A', 'her name, for the banner and "Hi, …!"');
 select is((select jsonb_array_length(dad) from answers where name = 'unread_notices'),
   (select count(*)::int from public.notifications where account_id = tests.acct('kid_a') and read_at is null),
@@ -244,7 +245,7 @@ select is(tests.footprint(), (select f from before_viewing), 'and none of them c
 select tests.as_kid('kid_a');
 select is(tests.err(format('select public.my_activity(%L)', tests.acct('kid_b'))),
   'You can only see your own account.', 'a kid still can''t read her sister''s history');
-select ok((select count(*) from answers) = 20, '(all 20 allowed reads were compared)');
+select ok((select count(*) from answers) = 21, '(all 21 allowed reads were compared)');
 
 select * from finish();
 rollback;

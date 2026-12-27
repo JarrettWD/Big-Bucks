@@ -2,6 +2,8 @@
 // (reset_kid_pin) needs the authenticator code, logs it, tells her, signs her out on
 // every device and makes a one-time code that is shown here once. At her next sign-in
 // she types the code, then chooses a new PIN.
+// R4 (review fixes): while she's locked out, "Unlock {name}" lifts every lock without changing her
+// PIN (unlock_kid_login: authenticator code, logged), after a plain confirm.
 
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -13,6 +15,8 @@ export default function Logins() {
   const [asking, setAsking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<{ name: string; code: string } | null>(null);
+  const [unlocking, setUnlocking] = useState<string | null>(null);
+  const [unlocked, setUnlocked] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('parent_logins');
@@ -47,6 +51,20 @@ export default function Logins() {
     show(await load());
   };
 
+  const unlock = async (k: KidLogin) => {
+    setBusy(true);
+    setError(null);
+    const { error: e } = await supabase.rpc('unlock_kid_login', { p_account_id: k.account_id });
+    setBusy(false);
+    setUnlocking(null);
+    if (e) {
+      setError(e.message);
+      return;
+    }
+    setUnlocked(k.name);
+    show(await load());
+  };
+
   return (
     <section className="set__card" id="set-logins" aria-labelledby="set-logins-h">
       <h2 id="set-logins-h">{LOGINS.title}</h2>
@@ -68,6 +86,11 @@ export default function Logins() {
           </button>
         </div>
       )}
+      {unlocked && (
+        <p className="set__muted" role="status">
+          {LOGINS.unlocked(unlocked)}
+        </p>
+      )}
       {kids && (
         <ul className="set__list">
           {kids.map((k) => (
@@ -77,8 +100,46 @@ export default function Logins() {
                 {k.is_test && <span className="set__muted"> {LOGINS.test}</span>}
                 {k.reset_pending && <p className="set__muted">{LOGINS.pending(k.reset_expires)}</p>}
                 {k.reset_expired && <p className="set__error">{LOGINS.expired}</p>}
+                {k.locked && <p className="set__error">{LOGINS.locked}</p>}
               </div>
-              {asking === k.account_id ? (
+              {k.locked &&
+                (unlocking === k.account_id ? (
+                  <div className="set__confirm">
+                    <p>{LOGINS.unlockConfirm(k.name)}</p>
+                    <div className="set__actions">
+                      <button
+                        type="button"
+                        className="set__btn"
+                        disabled={busy}
+                        onClick={() => unlock(k)}
+                      >
+                        {LOGINS.unlockYes(k.name)}
+                      </button>
+                      <button
+                        type="button"
+                        className="set__btn set__btn--quiet"
+                        disabled={busy}
+                        onClick={() => setUnlocking(null)}
+                      >
+                        {LOGINS.cancel}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="set__btn set__btn--small"
+                    onClick={() => {
+                      setCode(null);
+                      setUnlocked(null);
+                      setAsking(null);
+                      setUnlocking(k.account_id);
+                    }}
+                  >
+                    {LOGINS.unlock(k.name)}
+                  </button>
+                ))}
+              {unlocking === k.account_id ? null : asking === k.account_id ? (
                 <div className="set__confirm">
                   <p>{LOGINS.confirm(k.name)}</p>
                   <div className="set__actions">
@@ -106,6 +167,8 @@ export default function Logins() {
                   className="set__btn set__btn--small"
                   onClick={() => {
                     setCode(null);
+                    setUnlocked(null);
+                    setUnlocking(null);
                     setAsking(k.account_id);
                   }}
                 >

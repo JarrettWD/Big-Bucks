@@ -227,6 +227,15 @@
   border-radius: 12px;
   background: #fbfaff;
 }
+.dash__reason {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 4.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 2px solid var(--bb-purple-soft);
+  border-radius: 10px;
+  font: inherit;
+}
 .dash__confirm h4,
 .dash__confirm p {
   margin: 0;
@@ -315,4 +324,25 @@
 .dash__badge {
   display: inline-flex;
   gap: 0.25rem;
+}
+
+/* Recent alerts (block 2, S3): the last 24 hours, under the open alerts. */
+.dash__recent {
+  margin-top: 0.75rem;
+}
+.dash__recent-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+/* "See them" / "Hide" looks like something to tap: purple and underlined (Dad, 2026-12-05). */
+.dash__recent-fold summary {
+  color: var(--bb-purple);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.dash__recent-heading {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1rem;
 }

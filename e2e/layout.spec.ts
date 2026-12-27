@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { LocalDb } from '../scripts/timemachine/db.ts';
 import { kid, kidSignIn, parentSignIn } from './helpers';
-import { check, SIZES, TEXT } from './layoutCheck';
+import { check, homeEdgeProblems, SIZES, TEXT } from './layoutCheck';
 
 /** Wren's account id: the demo kid who hasn't started, for her welcome screens. */
 async function wrenAccount(): Promise<string> {
@@ -122,25 +122,66 @@ for (const size of SIZES) {
       await expect(page.locator('.trade__warnings li.is-caution')).toBeVisible();
       await check(page, `trade-break-${size.name}-${text.name}`, text.scale);
 
-      // Graphs: all six, the growth graph in dollars with its table open, and a fund
-      // with its market-move note.
-      for (const g of ['worth', 'growth', 'money', 'mix', 'gics', 'funds']) {
+      // Graphs: every tab, how each option grew in dollars with its table open, and a fund
+      // with its big market days.
+      for (const g of ['worth', 'mix', 'gics', 'funds']) {
         await page.goto(`./kid/graphs?g=${g}`);
-        await expect(page.locator('.graph__figure, .ladder, .mix').first()).toBeVisible();
+        await expect(page.locator('.graph__figure, .ladder, .ch-donut').first()).toBeVisible();
         await check(page, `graphs-${g}-${size.name}-${text.name}`, text.scale);
       }
-      await page.goto('./kid/graphs?g=growth');
+      await page.goto('./kid/graphs');
       await page.getByRole('button', { name: 'Dollars' }).click();
-      await page.getByRole('button', { name: 'Show as a table' }).click();
+      await page.getByRole('button', { name: 'Show as a table' }).last().click();
       await expect(page.locator('.gtable')).toBeVisible();
       await check(page, `graphs-growth-table-${size.name}-${text.name}`, text.scale);
       await page.goto('./kid/graphs?g=funds');
       await page.getByRole('button', { name: 'Nasdaq-100' }).click();
-      await expect(page.locator('.notes-list')).toBeVisible();
+      await expect(page.locator('.bigdays-list')).toBeVisible();
       await check(page, `graphs-fund-note-${size.name}-${text.name}`, text.scale);
     }
   });
 }
+
+// Home's fund rows and her tab bar on the narrow phones, at large text, in the app's own font
+// and in a wide one (phones let you pick the font, and Linux's default is wide). Measured
+// against the phone's real width: a page that is too wide makes a phone browser zoom out, so
+// the general checks, which ask the page how wide the screen is, can miss it.
+const WIDE_FONT = `:root { --bb-font-body: Verdana, 'DejaVu Sans', sans-serif !important; }`;
+for (const size of SIZES.filter((s) => s.width < 480))
+  for (const font of ['own', 'wide'])
+    test(`Home's fund rows and tab bar stay on screen at ${size.width} px, normal and large text, ${font} font`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      // All five tabs: the Wish List and What if? on (the demo starts with both off).
+      await page.route('**/rest/v1/rpc/feature_enabled', (r) =>
+        r.fulfill({ status: 200, contentType: 'application/json', body: 'true' }),
+      );
+      await page.route('**/rest/v1/rpc/kid_features', (r) =>
+        r.fulfill({ status: 200, contentType: 'application/json', body: '{"whatif":true}' }),
+      );
+      const robin = kid('Robin');
+      await kidSignIn(page, robin.username, robin.pin);
+      await expect(page.locator('.kid__tab-label')).toHaveText([
+        'Home',
+        'Graphs',
+        'What if?',
+        'Buy / Sell',
+        'Wish List',
+      ]);
+      await expect(page.locator('.fund .move')).toHaveCount(3);
+      for (const text of TEXT) {
+        await page.addStyleTag({
+          content: `html { font-size: ${text.scale * 100}% !important; } ${font === 'wide' ? WIDE_FONT : ''}`,
+        });
+        await page.waitForTimeout(150);
+        await page.screenshot({
+          path: `test-results/layout/home-edges-${size.name}-${text.name}-${font}.png`,
+          fullPage: true,
+        });
+        expect(await homeEdgeProblems(page, size.width), text.name).toEqual([]);
+      }
+    });
 
 // Dad's screens: phone first (his main device), and his PC. Opening a confirmation
 // only runs previews (always rolled back), so nothing changes.
@@ -249,7 +290,7 @@ for (const size of SIZES) {
       await check(page, `viewas-notices-${size.name}-${text.name}`, text.scale);
       for (const g of ['worth', 'mix', 'funds']) {
         await page.goto(`./parent/view/${robin}/graphs?g=${g}`);
-        await expect(page.locator('.graph__figure, .ladder, .mix').first()).toBeVisible();
+        await expect(page.locator('.graph__figure, .ladder, .ch-donut').first()).toBeVisible();
         await check(page, `viewas-graphs-${g}-${size.name}-${text.name}`, text.scale);
       }
     }

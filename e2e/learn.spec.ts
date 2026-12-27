@@ -89,11 +89,13 @@ test('detailed: "Will my money buy as much next year?" adds the 🛒 lines', asy
 
 test('What if? shows her total, then the three cases, gently', async ({ page }) => {
   await signInSky(page);
-  await page.goto('./kid/graphs?g=whatif');
-  await expect(page.getByRole('tab', { name: 'What if?' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  // Its own tab at the bottom (Dad, 2026-12-18), and no longer one of the graphs.
+  await page.getByRole('link', { name: 'Graphs' }).click();
+  await expect(page.getByRole('tab', { name: 'Total worth' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'What if?' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'What if?' }).click();
+  await expect(page).toHaveURL(/\/kid\/whatif$/);
+  await expect(page.getByRole('heading', { name: 'What if? 🤔' })).toBeVisible();
   const [w] = await sql<{ w: { actual_cents: number } }>(`select public.kid_what_if(${SKY}) as w`);
   const rows = page.locator('.whatif__row');
   await expect(rows).toHaveCount(4);
@@ -103,15 +105,52 @@ test('What if? shows her total, then the three cases, gently', async ({ page }) 
   await expect(page.locator('.whatif')).not.toContainText(/\blost\b|could have|wrong/i);
   await page.getByText('How was this calculated?').click();
   await expect(page.getByText('Each case uses your real deposits and withdrawals')).toBeVisible();
+  // What's new still links to where it used to be.
+  await page.goto('./kid/graphs?g=whatif');
+  await expect(page).toHaveURL(/\/kid\/whatif$/);
+  await expect(page.locator('.whatif__row')).toHaveCount(4);
+});
+
+test('Dad sees her What if? tab in "View as", with the same total', async ({ page }) => {
+  await parentSignIn(page);
+  const [{ id }] = await sql<{ id: string }>(`select ${SKY}::text as id`);
+  const [w] = await sql<{ w: { actual_cents: number } }>(`select public.kid_what_if(${SKY}) as w`);
+  await page.goto(`./parent/view/${id}`);
+  await page.getByRole('link', { name: 'What if?' }).click();
+  await expect(page.locator('.whatif__row').first()).toContainText(formatCents(w.w.actual_cents));
+});
+
+test('every kid gets What if? once its switch says Everyone, not only test accounts', async ({
+  page,
+}) => {
+  const turn = (to: string) =>
+    sql(
+      `insert into public.settings (key, value, effective_date) values ('feature:whatif', '${to}', public.app_today())`,
+    );
+  const robin = kid('Robin'); // a real kid's account, not a test one
+  await turn('everyone'); // as on launch day (stage-12-plan.md, step 6)
+  try {
+    await kidSignIn(page, robin.username, robin.pin);
+    await page.getByRole('link', { name: 'What if?' }).click();
+    await expect(page.locator('.whatif__row')).toHaveCount(4);
+  } finally {
+    await turn('test');
+  }
 });
 
 test('Compare the markets: three lines from the same start', async ({ page }) => {
   await signInSky(page);
+  // At the bottom of Funds (Dad, 2026-12-18). What's new still links to where it used to be.
   await page.goto('./kid/graphs?g=markets');
-  await expect(page.getByRole('tab', { name: 'Markets' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.graph__legend li')).toHaveCount(3);
+  await expect(page.getByRole('tab', { name: 'Funds' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('section.graph h2')).toHaveText([
+    'Stock fund detail',
+    'Compare the markets 🌎',
+  ]);
+  await expect(page.getByRole('heading', { name: 'Compare the markets 🌎' })).toBeInViewport();
+  await expect(page.locator('.graphs__markets .ch-key__item')).toHaveCount(3);
   await page.getByRole('button', { name: '1M' }).click();
-  await expect(page.locator('.graph__legend li')).toHaveCount(3);
+  await expect(page.locator('.graphs__markets .ch-key__item')).toHaveCount(3);
 });
 
 test("statements: a ready month adds up and ends at the graph's figure", async ({ page }) => {
@@ -152,22 +191,39 @@ test('"Why did you sell?" after a real sell, then in her history', async ({ page
   await page.getByRole('button', { name: 'Sell', exact: true }).click();
   await page.getByLabel('From').selectOption(`fund:${f.fund_id}`);
   await page.getByLabel('How much?').fill('10');
+  // Block 2, S4: about how many units that is, from the database, rounded down as a sale settles.
+  const [u] = await sql<{ u: string }>(
+    `select trim_scale(public.round_down_units(10.0 / fp.close))::text as u from public.fund_prices fp
+      where fp.fund_id = '${f.fund_id}' and fp.price_date <= public.app_today()
+      order by fp.price_date desc limit 1`,
+  );
+  const [w, d = ''] = u.u.split('.');
+  await expect(
+    page.getByText(
+      w === '0' && (d + '00').slice(0, 2) === '00'
+        ? 'That’s less than 0.01 units at the latest price.'
+        : `That’s about ${w}.${(d + '00').slice(0, 2)} units at the latest price.`,
+    ),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: /^Yes/ }).click();
   await expect(page.getByRole('heading', { name: 'Why did you sell? ✏️' })).toBeVisible();
   await expect(page.getByText('Mom and Dad can see this.')).toBeVisible();
+  // Block 2, S4: a reason to tap, then her own words.
+  await page.getByRole('radio', { name: 'I want the money for something' }).check();
   await page
-    .getByRole('textbox', { name: 'Why did you sell? ✏️' })
+    .getByRole('textbox', { name: 'In your own words (if you like)' })
     .fill('I wanted some money for my goal.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved. You can find it in your history.')).toBeVisible();
   const [r] = await sql<{ n: string }>(
     `select count(*)::text as n from public.sell_reflections where account_id = ${SKY}
-       and reflection = 'I wanted some money for my goal.'`,
+       and reflection = 'I wanted some money for my goal.' and reason = 'need_money'`,
   );
   expect(r.n).toBe('1');
   await page.goto('./kid/history');
   await expect(page.getByText('Why I sold: I wanted some money for my goal.')).toBeVisible();
+  await expect(page.getByText('You sold because: I want the money for something.')).toBeVisible();
 });
 
 test('basic: big numbers, fewer graphs, the simple statement; then back', async ({ page }) => {
@@ -182,7 +238,17 @@ test('basic: big numbers, fewer graphs, the simple statement; then back', async 
   );
   expect(v.m).toBe('basic');
   await page.goto('./kid/graphs');
-  await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix', 'Money in', 'What if?']);
+  await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix']);
+  await expect(page.locator('section.graph h2')).toHaveText(['Total worth over time']);
+  // Links to graphs the simpler view leaves out open Total worth.
+  for (const g of ['growth', 'money', 'funds', 'markets']) {
+    await page.goto(`./kid/graphs?g=${g}`);
+    await expect(page.getByRole('tab', { name: 'Total worth' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  }
+  await expect(page.getByRole('link', { name: 'What if?' })).toBeVisible();
   await page.goto('./kid/statements');
   await expect(page.locator('.stmt__line').filter({ hasText: 'Earned' })).toHaveCount(1);
   await expect(page.locator('.stmt__line').filter({ hasText: 'Dividends' })).toHaveCount(0);
@@ -219,7 +285,7 @@ for (const mode of ['detailed', 'basic'] as const)
         for (const [path, name] of [
           ['./kid', 'home'],
           ['./kid/statements', 'statements'],
-          ['./kid/graphs?g=whatif', 'whatif'],
+          ['./kid/whatif', 'whatif'],
           ...(mode === 'detailed' ? [['./kid/graphs?g=markets', 'markets'] as const] : []),
         ] as const) {
           await page.goto(path);
