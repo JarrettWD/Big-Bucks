@@ -16,7 +16,7 @@ Written 2026-12-26 on `block-2`, after a full dry run on a local copy of product
 
 ## Before the day (by Thu Dec 31)
 
-- [ ] `block-2` reviewed and merged into `main`; the release candidate passes everything (full suites, end-to-end twice, time machine, `rollback:check`), and CI is green on that exact commit. (Dec 26: every check passed on `6efacc8`, and it is merged. Tick this once CI is green on main's commit.)
+- [x] `block-2` reviewed and merged into `main`; the release candidate passes everything (full suites, end-to-end twice, time machine, `rollback:check`), and CI is green on that exact commit. (Dec 26: every check passed on `6efacc8`; merged as `5a176fe`, CI run 180 green.)
 - [x] **Nightly v5 tested against the new database** (Dec 26): `npm run rollback:check` now puts v5's code (`cc39128`) in front of block 2's database: 13 of 13.
 - [x] **The restore gap fixed** (Dec 26, see "The last resort" below): a restore into a new Supabase project no longer leaves anything open, and the restore drill fails if it does.
 - [ ] Moose is available on Jan 2 to review the dry run.
