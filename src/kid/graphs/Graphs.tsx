@@ -66,7 +66,7 @@ import { formatCents, toCents, type Cents } from '../../lib/money';
 import { supabase } from '../../lib/supabase';
 import { useKid } from '../KidShell';
 import {
-  visibleTabs,
+  GRAPH_TABS,
   WORTH_RANGES,
   axisDollars,
   earnedDays,
@@ -119,8 +119,7 @@ export default function Graphs() {
   const { view, summary } = useKid();
   const [params, setParams] = useSearchParams();
   const asked = params.get('g');
-  const tabs = visibleTabs(summary.viewMode); // the simpler view has fewer (stage 11)
-  const tab = tabs.find((t) => t === asked) ?? 'worth';
+  const tab = GRAPH_TABS.find((t) => t === asked) ?? 'worth';
   const accountId = view.accountId;
   const ranges = useRpc<Ranges>('graph_ranges', accountId ? { p_account_id: accountId } : null);
   const [funds, setFunds] = useState<FundInfo[] | null>(null);
@@ -149,16 +148,16 @@ export default function Graphs() {
     if (focus) tabRefs.current[t]?.focus();
   };
   const onTabKey = (e: React.KeyboardEvent) => {
-    const i = tabs.indexOf(tab);
+    const i = GRAPH_TABS.indexOf(tab);
     const go: Record<string, number> = {
       ArrowRight: i + 1,
       ArrowLeft: i - 1,
       Home: 0,
-      End: tabs.length - 1,
+      End: GRAPH_TABS.length - 1,
     };
     if (!(e.key in go)) return;
     e.preventDefault();
-    pick(tabs[(go[e.key] + tabs.length) % tabs.length], true);
+    pick(GRAPH_TABS[(go[e.key] + GRAPH_TABS.length) % GRAPH_TABS.length], true);
   };
 
   // Graphs that moved: What's new, and any older link, still names them.
@@ -183,7 +182,7 @@ export default function Graphs() {
     };
     body = (
       <>
-        {tab === 'worth' && <WorthTab base={base} growth={summary.viewMode === 'detailed'} />}
+        {tab === 'worth' && <WorthTab base={base} />}
         {tab === 'mix' && (
           <GraphCard graph="mix">
             <MixGraph base={base} />
@@ -203,7 +202,7 @@ export default function Graphs() {
     <div className="graphs">
       <h1 className="graphs__title">{T.TITLE}</h1>
       <div className="graphs__tabs" role="tablist" aria-label={T.TITLE} onKeyDown={onTabKey}>
-        {tabs.map((t) => (
+        {GRAPH_TABS.map((t) => (
           <button
             key={t}
             ref={(el) => {
@@ -259,7 +258,7 @@ function GraphCard({ graph, children }: { graph: GraphName; children: ReactNode 
 }
 
 /** Total worth, then how each option grew; one set of time buttons moves both. */
-function WorthTab({ base, growth }: { base: Base; growth: boolean }) {
+function WorthTab({ base }: { base: Base }) {
   const [range, setRange] = useState<WorthRange>('3M');
   return (
     <>
@@ -267,11 +266,9 @@ function WorthTab({ base, growth }: { base: Base; growth: boolean }) {
       <GraphCard graph="worth">
         <WorthGraph base={base} range={range} />
       </GraphCard>
-      {growth && (
-        <GraphCard graph="growth">
-          <GrowthGraph base={base} range={range} />
-        </GraphCard>
-      )}
+      <GraphCard graph="growth">
+        <GrowthGraph base={base} range={range} />
+      </GraphCard>
     </>
   );
 }

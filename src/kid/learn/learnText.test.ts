@@ -1,6 +1,5 @@
 // Stage 11: the learning features' wording and which graphs each view shows.
 import { describe, expect, it } from 'vitest';
-import { visibleTabs } from '../graphs/graphData';
 import {
   fundsInflation,
   gicInflation,
@@ -235,14 +234,5 @@ describe('the inflation view', () => {
       .join(' ')
       .toLowerCase();
     for (const w of ['losing', 'lose', 'shrink', 'danger', 'bad']) expect(words).not.toContain(w);
-  });
-});
-
-describe('graphs in each view', () => {
-  it('detailed: one row of four', () => {
-    expect(visibleTabs('detailed')).toEqual(['worth', 'mix', 'gics', 'funds']);
-  });
-  it('basic: Total worth and Mix', () => {
-    expect(visibleTabs('basic')).toEqual(['worth', 'mix']);
   });
 });

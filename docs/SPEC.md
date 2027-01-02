@@ -199,7 +199,7 @@ A declined request keeps its reason ("Wait until after Christmas") so the girl l
 
 The Graphs tab shows how each option has grown and teaches risk against reward. The Home tab's totals and sparklines are covered under App layout & screens.
 
-**One row of four tabs** (Dad, 2026-12-18): Total worth, Mix, GICs and Funds. Growth by option is the card "How each option grew" on Total worth, sharing its time buttons. Money in vs money earned is part of Total worth. Compare the markets is at the bottom of Funds. The basic view has Total worth and Mix.
+**One row of four tabs** (Dad, 2026-12-18): Total worth, Mix, GICs and Funds. Growth by option is the card "How each option grew" on Total worth, sharing its time buttons. Money in vs money earned is part of Total worth. Compare the markets is at the bottom of Funds. Every kid sees all four, whatever her view on Home (Dad, 2027-01-02; the basic view had only Total worth and Mix).
 
 | Graph | Type | What it teaches | Time ranges |
 |---|---|---|---|
@@ -230,7 +230,7 @@ These turn a ledger into a teacher. The **?** explanations (App layout & screens
 - **Goals:** each girl names a goal ("Switch game, $450") and sees a progress bar plus a projected date at current rates.
 - **Rule of 72 calculator:** "At 4%, your money doubles in about 18 years."
 - **Monthly statement:** starting balance, deposits, withdrawals, interest and gains, and ending balance.
-- **Age-appropriate views:** a simpler "basic" mode for the younger girl (big numbers, fewer graphs) and a detailed mode for the older one. Either can switch.
+- **Age-appropriate views:** a simpler "basic" mode for the younger girl (big numbers, fewer cards on Home) and a detailed mode for the older one. Either can switch. Graphs is the same in both (Dad, 2027-01-02).
 - **Reflection prompt:** after selling a stock fund, ask "Why did you sell?" and keep the answer in her history to revisit later.
 - **Compare the markets:** with three funds, show how the Dow, Nasdaq-100 and TSX did over the same period, a natural lesson that markets differ.
 - **Inflation view:** a toggle on Home and on each option that shows what her money will actually buy. For example: "Your $100 in savings grows to $102, but things cost 2% more, so it buys about the same as $100 does today." Savings suddenly looks less safe, and the stock funds' extra growth makes sense.

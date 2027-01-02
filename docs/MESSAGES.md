@@ -598,7 +598,7 @@ Redrawn for Dad, 2026-12-18: her total worth next to what she's put in (it was f
 - **Table:** Day · Total · You put in · Earned · each option · Money in or out
 - **For screen readers, on the graph:** Total worth over time: {amount} today. Then: So far, your money has earned {amount}. 🎉 / Right now your total worth is {amount} less than you put in. Funds go up and down, so that can change. / Your total worth is the same as the money you put in.
 
-### How each option grew (a second card on Total worth, detailed view only)
+### How each option grew (a second card on Total worth)
 
 It shares Total worth's time buttons.
 
@@ -1025,9 +1025,9 @@ The last line is added only when "Make it yours" is on for her.
 
 ### Basic and detailed views
 
-- **At the bottom of Home:** 👀 Simpler view (in detailed) · 🔎 More detail (in basic). Under "Simpler view": Big numbers and fewer graphs. You can switch back any time.
+- **At the bottom of Home:** 👀 Simpler view (in detailed) · 🔎 More detail (in basic). Under "Simpler view": Big numbers and fewer cards on Home. You can switch back any time.
 - **Basic Home:** Total worth (very large) · Your money: 🐷 Savings · 🔒 GICs · 📈 Stock funds, each with its amount · Recent activity (3 lines) and See all.
-- **Basic Graphs:** Total worth, Mix, Money in, (What if? has its own tab, when on).
+- **Graphs:** the same in both views, all four tabs and every card (Dad, 2027-01-02). Statements keep their simple form in basic, and What if? leaves out "How was this calculated?".
 
 ### Will my money buy as much next year? (detailed only)
 
@@ -1069,7 +1069,7 @@ Made obvious in block 1, item 3 (Dad, 2026-11-14; `20261128020000_inflation_tota
   - Interest counts when it would really be paid, just like your real money.
 - **Never:** "you lost", "you could have", "wrong", "mistake" (a test checks).
 
-### Compare the markets (at the bottom of Graphs → Funds, detailed only)
+### Compare the markets (at the bottom of Graphs → Funds)
 
 - **Intro:** Same time, different markets. Each fund follows a different group of companies.
 - **Ranges:** 1M · 3M · 1Y · 2Y · Since you started

@@ -9,7 +9,7 @@ export const TEXT = {
   // Modes
   simpler: '👀 Simpler view',
   moreDetail: '🔎 More detail',
-  simplerNote: 'Big numbers and fewer graphs. You can switch back any time.',
+  simplerNote: 'Big numbers and fewer cards on Home. You can switch back any time.',
   // Inflation
   // The switch made obvious (block 1, item 3; Dad 2026-11-14): a question, a Show / Hide tag,
   // and a hint while it's on. Its lines start with 🛒 (💡 stays for Buy / Sell tips).

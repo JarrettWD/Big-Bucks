@@ -13,10 +13,8 @@ export type GraphTab = 'worth' | 'mix' | 'gics' | 'funds';
 /** Every graph: Total worth also holds "How each option grew", and Funds "Compare the markets". */
 export type GraphName = GraphTab | 'growth' | 'markets';
 
-/** The simpler view keeps two. What if? has its own tab at the bottom. */
-export function visibleTabs(mode: 'basic' | 'detailed'): GraphTab[] {
-  return mode === 'basic' ? ['worth', 'mix'] : ['worth', 'mix', 'gics', 'funds'];
-}
+/** All four, for every kid: Home's "Simpler view" switch never changes Graphs (Dad, 2027-01-02). */
+export const GRAPH_TABS: GraphTab[] = ['worth', 'mix', 'gics', 'funds'];
 
 export type WorthRange = '1M' | '3M' | '1Y' | 'All';
 export type FundRange = '1M' | '3M' | '6M' | 'first';

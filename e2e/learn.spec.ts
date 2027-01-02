@@ -5,7 +5,7 @@
 //     Total card and the Inflation ?'s gap line; What if? and Markets on Graphs;
 //   - statements: a ready month adds up and ends at the Total worth graph's figure; print layout;
 //   - "Why did you sell?" after a real sell, with "Mom and Dad can see this.", then in her history;
-//   - basic: big numbers, three graphs plus What if?, the simple statement; and back again;
+//   - basic: big numbers, every graph all the same, the simple statement; and back again;
 //   - Dad's "View as" reads her statements read-only;
 //   - every new screen fits each screen size, in both views, with large text too.
 import { expect, test, type Page } from '@playwright/test';
@@ -226,7 +226,7 @@ test('"Why did you sell?" after a real sell, then in her history', async ({ page
   await expect(page.getByText('You sold because: I want the money for something.')).toBeVisible();
 });
 
-test('basic: big numbers, fewer graphs, the simple statement; then back', async ({ page }) => {
+test('basic: big numbers, every graph, the simple statement; then back', async ({ page }) => {
   await signInSky(page);
   await page.getByRole('button', { name: '👀 Simpler view' }).click();
   await expect(page.getByRole('heading', { name: 'Your money' })).toBeVisible();
@@ -238,16 +238,15 @@ test('basic: big numbers, fewer graphs, the simple statement; then back', async 
   );
   expect(v.m).toBe('basic');
   await page.goto('./kid/graphs');
-  await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix']);
-  await expect(page.locator('section.graph h2')).toHaveText(['Total worth over time']);
-  // Links to graphs the simpler view leaves out open Total worth.
-  for (const g of ['growth', 'money', 'funds', 'markets']) {
-    await page.goto(`./kid/graphs?g=${g}`);
-    await expect(page.getByRole('tab', { name: 'Total worth' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-  }
+  // Home's switch never changes Graphs (Dad, 2027-01-02).
+  await expect(page.getByRole('tab')).toHaveText(['Total worth', 'Mix', 'GICs', 'Funds']);
+  await expect(page.locator('section.graph h2')).toHaveText([
+    'Total worth over time',
+    'How each option grew',
+  ]);
+  await page.goto('./kid/graphs?g=markets');
+  await expect(page.getByRole('tab', { name: 'Funds' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('section.graph h2')).toHaveCount(2);
   await expect(page.getByRole('link', { name: 'What if?' })).toBeVisible();
   await page.goto('./kid/statements');
   await expect(page.locator('.stmt__line').filter({ hasText: 'Earned' })).toHaveCount(1);
@@ -286,7 +285,9 @@ for (const mode of ['detailed', 'basic'] as const)
           ['./kid', 'home'],
           ['./kid/statements', 'statements'],
           ['./kid/whatif', 'whatif'],
-          ...(mode === 'detailed' ? [['./kid/graphs?g=markets', 'markets'] as const] : []),
+          ['./kid/graphs', 'worth'],
+          ['./kid/graphs?g=gics', 'gics'],
+          ['./kid/graphs?g=markets', 'markets'],
         ] as const) {
           await page.goto(path);
           await page.waitForLoadState('networkidle');
