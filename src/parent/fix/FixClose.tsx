@@ -14,6 +14,7 @@ import {
   adjustmentLine,
   cleanClose,
   closeLooksOk,
+  closesMatch,
   price2,
   type ClosePreview,
 } from './fixCloseText';
@@ -88,11 +89,14 @@ export default function FixClose() {
   const typed = closeOk && source.trim() !== '';
   const same = p !== null && p.new_close_words !== null && p.new_close_words === p.old_close_words;
   const againTyped = closeAgain.trim() !== '';
-  const ready = typed && againTyped && p !== null && current?.problem === null && !same;
+  const matches = closesMatch(close, closeAgain);
+  // Said as soon as the second box is used, and until the two are the same (Dad, Jan 2, 2027).
+  const mismatch = againTyped && !matches;
+  const ready = typed && matches && p !== null && current?.problem === null && !same;
   const problem = failed ?? current?.problem ?? null;
 
   const save = async () => {
-    if (!p) return;
+    if (!p || !ready) return;
     setSaving(true);
     setFailed(null);
     const { error } = await supabase.rpc('correct_fund_price', {
@@ -200,14 +204,19 @@ export default function FixClose() {
               autoComplete="off"
               value={closeAgain}
               disabled={saving}
+              aria-invalid={mismatch}
               aria-describedby={`${id}-again-help`}
               onChange={(e) => {
                 setCloseAgain(e.target.value);
                 reset();
               }}
             />
-            <p id={`${id}-again-help`} className="set__muted">
-              {TEXT.againHelp}
+            <p
+              id={`${id}-again-help`}
+              className={mismatch ? 'set__error' : 'set__muted'}
+              aria-live="polite"
+            >
+              {mismatch ? TEXT.noMatch : TEXT.againHelp}
             </p>
             <label htmlFor={`${id}-source`}>{TEXT.source}</label>
             <input

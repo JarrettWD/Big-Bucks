@@ -3,6 +3,7 @@ import {
   adjustmentLine,
   cleanClose,
   closeLooksOk,
+  closesMatch,
   price2,
   TEXT,
   type ClosePreview,
@@ -21,6 +22,21 @@ describe('Fix a close wording', () => {
     expect(closeLooksOk('1.123456789')).toBe(false);
     expect(closeLooksOk('abc')).toBe(false);
     expect(cleanClose('$1,234.50')).toBe('1234.50');
+  });
+
+  it('two closes match only when they are the same price, compared as text', () => {
+    expect(closesMatch('647.05', '647.05')).toBe(true);
+    // The same price written another way is the same close, as it is to the database.
+    expect(closesMatch('700', '700.00')).toBe(true);
+    expect(closesMatch('$1,234.5', '1234.50')).toBe(true);
+    expect(closesMatch('700', '710')).toBe(false);
+    expect(closesMatch('700', '700.01')).toBe(false);
+    expect(closesMatch('70', '700')).toBe(false);
+    expect(closesMatch('700', '')).toBe(false);
+    expect(closesMatch('', '')).toBe(false);
+    expect(closesMatch('abc', 'abc')).toBe(false);
+    // Too long for a computer's ordinary numbers to tell apart.
+    expect(closesMatch('90071992547409.93', '90071992547409.92')).toBe(false);
   });
 
   it('names the girl and what used the close', () => {

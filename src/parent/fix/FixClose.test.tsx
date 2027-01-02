@@ -107,7 +107,7 @@ describe('Fix a close: typing the official close', () => {
   });
 });
 
-// R2, Half A (Dad and Moose, Dec 11): the close is typed twice; the database checks they match.
+// R2, Half A (Dad and Moose, Dec 11): the close is typed twice; the screen and the database both check they match.
 describe('Fix a close: typing the close twice', () => {
   async function fill(again: string) {
     render(
@@ -145,15 +145,61 @@ describe('Fix a close: typing the close twice', () => {
     expect((screen.getByLabelText(TEXT.again) as HTMLInputElement).value).toBe('');
   });
 
-  it('a mismatch shows the database’s plain sentence, and nothing is done', async () => {
+  // Dad, Jan 2, 2027 (on production): with 700 and 710 typed, Yes was on and nothing said they
+  // differed. The database refuses the pair, but the screen must catch the slip first.
+  const noMatch = 'The two closes don’t match. Check both, and type them again.';
+  const yes = () => screen.getByRole('button', { name: TEXT.yes });
+  const previewOnly = () =>
+    rpc.mockImplementation(async (fn: string, a: { p_close: string | null }) =>
+      fn === 'close_fix_preview'
+        ? { data: preview(a.p_close), error: null }
+        : { data: null, error: null },
+    );
+
+  it('two different closes: says so, and Yes stays off and sends nothing', async () => {
+    previewOnly();
+    await fill('491.08');
+    expect(yes()).toHaveProperty('disabled', true);
+    expect(screen.getByText(noMatch)).toBeTruthy();
+    expect(screen.getByLabelText(TEXT.again).getAttribute('aria-invalid')).toBe('true');
+    fireEvent.click(yes());
+    await settle(500);
+    expect(rpc.mock.calls.filter(([fn]) => fn === 'correct_fund_price')).toEqual([]);
+    expect(screen.queryByText(/^Done\./)).toBeNull();
+  });
+
+  it('the message goes and Yes comes on once they match, and back if either box changes', async () => {
+    previewOnly();
+    await fill('481.0');
+    expect(screen.getByText(noMatch)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(TEXT.again), { target: { value: '481.08' } });
+    expect(screen.queryByText(noMatch)).toBeNull();
+    expect(screen.getByLabelText(TEXT.again).getAttribute('aria-invalid')).toBe('false');
+    expect(yes()).toHaveProperty('disabled', false);
+    // The first box changes after they matched.
+    fireEvent.change(screen.getByLabelText(TEXT.official), { target: { value: '481.09' } });
+    await settle(500);
+    expect(screen.getByText(noMatch)).toBeTruthy();
+    expect(yes()).toHaveProperty('disabled', true);
+  });
+
+  it('says nothing about a match before the second box is used', async () => {
+    previewOnly();
+    await fill('');
+    expect(screen.queryByText(noMatch)).toBeNull();
+    expect(screen.getByText(TEXT.againHelp)).toBeTruthy();
+    expect(yes()).toHaveProperty('disabled', true);
+  });
+
+  it('a refusal from the database still shows its own plain sentence, and nothing is done', async () => {
     const words = 'The two closes don’t match, so nothing was saved. Type it again carefully.';
     rpc.mockImplementation(async (fn: string, a: { p_close: string | null }) =>
       fn === 'close_fix_preview'
         ? { data: preview(a.p_close), error: null }
         : { data: null, error: { message: words } },
     );
-    await fill('481.80');
-    fireEvent.click(screen.getByRole('button', { name: TEXT.yes }));
+    await fill('481.08');
+    fireEvent.click(yes());
     await settle(10);
     expect(screen.getByRole('alert').textContent).toBe(words);
     expect(screen.queryByText(/^Done\./)).toBeNull();
